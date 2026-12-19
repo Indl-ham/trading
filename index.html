@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주식 역사 게임</title>
+<meta name="claude:search" content="1985년부터 한국 증시 역사를 따라 주봉 차트로 한 주씩 넘기며 투자하는 주식 시뮬레이션 게임. 무역·전자·정유·은행 같은 업종 회사를 사고팔며 블랙먼데이, IMF, 닷컴 버블, 리먼 사태, 코로나 같은 사건 속보를 맞는다. 5·20주 이동평균선과 거래량이 있는 증권사 HTS 스타일 화면이며, 실제 역사 이후는 가상 시나리오로 계속된다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1f5,#0c1015);--pn:light-dark(#ffffff,#141a21);--pn2:light-dark(#f6f8fb,#1a2129);
+--ln:light-dark(#dde2e9,#242d38);--ink:light-dark(#101820,#e7edf3);--mu:light-dark(#5b6878,#8a97a7);
+--up:light-dark(#e0202f,#ff4d5a);--dn:light-dark(#1d5fd6,#4c8dff);--hi:light-dark(#101820,#f4f7fa);--hiInk:light-dark(#fff,#0c1015);
+--m5:#e8a400;--m20:#a347ff;--m60:#14a37a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--pn2);border-radius:8px;min-height:40px;padding:0 12px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--dn);outline-offset:2px}
+.up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:10px 16px;background:var(--pn);border-bottom:1px solid var(--ln)}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.02em}
+.brand b{color:var(--up)}
+.when{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#date{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+#era{font-size:13px;padding:3px 9px;border-radius:99px;background:var(--pn2);border:1px solid var(--ln)}
+#era.fut{border-color:var(--m20);color:var(--m20)}
+.kpis{display:flex;gap:20px;flex-wrap:wrap;margin-left:auto}
+.kpi{display:flex;flex-direction:column}
+.kpi small{font-size:12px;color:var(--mu)}
+.kpi span{font-weight:700;font-size:16px}
+main{display:grid;grid-template-columns:250px minmax(0,1fr) 310px;gap:10px;padding:10px;max-width:1600px;margin:0 auto}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:12px}
+#list{display:flex;flex-direction:column;max-height:calc(100vh - 92px);overflow:hidden}
+#list h3,.side h3{margin:0;font-size:13px;font-weight:500;color:var(--mu);padding:10px 12px 6px}
+#rows{overflow:auto;flex:1}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:7px 12px;border-top:1px solid var(--ln);cursor:pointer;width:100%;text-align:left;background:none;border-radius:0;border-left:0;border-right:0;border-bottom:0;min-height:44px}
+.row:hover{background:var(--pn2)}
+.row.on{background:var(--pn2);box-shadow:inset 3px 0 0 var(--ink)}
+.row .nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .pr{text-align:right;font-weight:500}
+.row .sub{font-size:12px;color:var(--mu)}
+.row .ch{font-size:12px;text-align:right}
+.row.dead{opacity:.5}
+.tag{font-size:11px;padding:0 5px;border-radius:4px;margin-left:4px;vertical-align:1px;font-weight:500}
+.tag.new{background:var(--up);color:#fff}.tag.kill{background:var(--mu);color:var(--pn)}.tag.own{background:var(--ink);color:var(--pn)}
+#center{display:flex;flex-direction:column;gap:10px}
+#chartcard{padding:12px 12px 8px;display:flex;flex-direction:column}
+.chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+#cname{font-size:22px;font-weight:700;letter-spacing:-.02em}
+#cprice{font-size:22px;font-weight:700}
+#cchg{font-weight:500}
+#csec{font-size:13px;color:var(--mu)}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px;align-items:center}
+.seg{display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:34px;padding:0 10px;background:none;font-size:13px}
+.seg button.on{background:var(--ink);color:var(--pn)}
+.ma{font-size:13px;display:flex;gap:4px}
+.ma button{min-height:34px;font-size:13px;padding:0 9px}
+.ma button[aria-pressed=false]{opacity:.45}
+.ma .k5{color:var(--m5)}.ma .k20{color:var(--m20)}.ma .k60{color:var(--m60)}
+#legend{font-size:12px;color:var(--mu);min-height:18px;display:flex;flex-wrap:wrap;gap:4px 12px}
+#legend b{color:var(--ink);font-weight:500}
+#cvwrap{position:relative;height:min(58vh,560px);min-height:320px}
+#cv{width:100%;height:100%;display:block;touch-action:pan-y}
+#ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px}
+#next{background:var(--hi);color:var(--hiInk);border-color:var(--hi);font-weight:700;font-size:17px;min-height:52px;padding:0 26px;border-radius:10px;flex:1 1 220px}
+#next kbd{font:12px "IBM Plex Sans KR";opacity:.6;margin-left:8px}
+#ctrl .seg button{min-height:44px;padding:0 12px}
+#ctrl .lbl{font-size:13px;color:var(--mu)}
+#newgame{margin-left:auto}
+.side{display:flex;flex-direction:column;gap:10px}
+#order{padding-bottom:12px}
+#order .in{padding:0 12px;display:flex;flex-direction:column;gap:8px}
+.kv{display:flex;justify-content:space-between;font-size:14px}
+.kv span:first-child{color:var(--mu)}
+.qty{display:flex;gap:6px}
+.qty input{flex:1;height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--pn2);padding:0 10px;font-size:16px;text-align:right}
+.pct{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pct button{min-height:36px;font-size:13px;padding:0}
+.bs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bs button{min-height:48px;font-weight:700;font-size:16px;border:0;color:#fff}
+#buy{background:var(--up)}#sell{background:var(--dn)}
+.bs button:disabled{opacity:.35;cursor:not-allowed}
+#est{font-size:13px;color:var(--mu);min-height:18px}
+#hold{max-height:240px;overflow:auto}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:7px 12px;border-top:1px solid var(--ln);font-size:14px;cursor:pointer;width:100%;text-align:left;background:none;border-radius:0;border-left:0;border-right:0;border-bottom:0}
+.hrow .r{text-align:right}
+.hrow small{color:var(--mu);font-size:12px}
+.empty{padding:10px 12px 14px;color:var(--mu);font-size:13px}
+#news{max-height:320px;overflow:auto;padding-bottom:6px}
+.nw{padding:7px 12px;border-top:1px solid var(--ln);font-size:13px;line-height:1.4}
+.nw time{color:var(--mu);font-size:12px;display:block}
+.nw.big b{color:var(--up)}
+.nw button{all:unset;cursor:pointer}
+.nw button:hover b{text-decoration:underline}
+dialog{border:0;padding:0;border-radius:14px;background:var(--pn);color:var(--ink);width:min(560px,calc(100vw - 24px));box-shadow:0 30px 80px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(5,8,12,.6)}
+.bk{background:var(--up);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bk strong{font-size:15px;letter-spacing:.02em}
+.bk time{font-size:13px;opacity:.9}
+.bk.info{background:var(--ink);color:var(--pn)}
+.mb{padding:18px 22px 22px}
+.mb h2{margin:0 0 10px;font-size:26px;line-height:1.15;letter-spacing:-.03em}
+.mb p{margin:0 0 14px;font-size:16px;line-height:1.6}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.chip{font-size:13px;padding:3px 9px;border-radius:99px;border:1px solid currentColor}
+.mb .ok{width:100%;background:var(--hi);color:var(--hiInk);border:0;font-weight:700;min-height:48px;font-size:16px}
+.starts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 14px}
+.starts button{text-align:left;padding:10px 12px;min-height:64px;display:flex;flex-direction:column;justify-content:center}
+.starts button b{font-size:16px}
+.starts button span{font-size:12px;color:var(--mu)}
+.starts button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#toasts{position:fixed;left:50%;top:74px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:5;pointer-events:none;width:min(440px,calc(100vw - 24px))}
+.toast{background:var(--ink);color:var(--pn);padding:10px 14px;border-radius:10px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);animation:tin .25s ease}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+@media(max-width:1180px){main{grid-template-columns:220px minmax(0,1fr)}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}#list{order:3;max-height:420px}#center{order:1}.side{order:2}
+ #date{font-size:21px}.kpis{gap:14px;margin-left:0;width:100%}#cvwrap{height:52vh;min-height:280px}
+ #ctrl{position:sticky;bottom:0;z-index:3;background:var(--pn);border-top:1px solid var(--ln);border-radius:0 0 12px 12px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">주봉<b>.</b> 증시 40년</div>
+  <div class="when"><span id="date">—</span><span id="era">—</span></div>
+  <div class="kpis">
+    <div class="kpi"><small>종합지수</small><span id="kIdx">—</span></div>
+    <div class="kpi"><small>총자산</small><span id="kTot">—</span></div>
+    <div class="kpi"><small>수익률</small><span id="kRet">—</span></div>
+    <div class="kpi"><small>예수금</small><span id="kCash">—</span></div>
+  </div>
+</header>
+<main>
+  <aside id="list" class="card"><h3>종목 · 주간 등락</h3><div id="rows"></div></aside>
+  <section id="center">
+    <div id="chartcard" class="card">
+      <div class="chead"><span id="cname">종합지수</span><span id="cprice">—</span><span id="cchg"></span><span id="csec"></span></div>
+      <div class="tools">
+        <div class="seg" id="zoom">
+          <button data-z="26">6개월</button><button data-z="52">1년</button><button data-z="104" class="on">2년</button><button data-z="260">5년</button><button data-z="0">전체</button>
+        </div>
+        <div class="ma">
+          <button class="k5" data-m="5" aria-pressed="true">5주선</button>
+          <button class="k20" data-m="20" aria-pressed="true">20주선</button>
+          <button class="k60" data-m="60" aria-pressed="false">60주선</button>
+        </div>
+      </div>
+      <div id="legend"></div>
+      <div id="cvwrap"><canvas id="cv"></canvas></div>
+    </div>
+    <div id="ctrl" class="card">
+      <button id="next">다음 주 ▶<kbd>Space</kbd></button>
+      <span class="lbl">자동</span>
+      <div class="seg" id="auto"><button data-a="0" class="on">정지</button><button data-a="1">1×</button><button data-a="3">3×</button><button data-a="8">8×</button></div>
+      <button id="newgame">새 게임</button>
+    </div>
+  </section>
+  <div class="side">
+    <div id="order" class="card">
+      <h3 id="oTitle">주문</h3>
+      <div class="in">
+        <div class="kv"><span>현재가</span><span id="oPrice">—</span></div>
+        <div class="kv"><span>보유</span><span id="oHold">—</span></div>
+        <div class="kv"><span>평가손익</span><span id="oPnl">—</span></div>
+        <div class="qty"><input id="qty" type="number" min="0" step="1" inputmode="numeric" aria-label="주문 수량" placeholder="수량"></div>
+        <div class="pct"><button data-p=".1">10%</button><button data-p=".25">25%</button><button data-p=".5">50%</button><button data-p="1">최대</button></div>
+        <div id="est"></div>
+        <div class="bs"><button id="buy">매수</button><button id="sell">매도</button></div>
+      </div>
+    </div>
+    <div class="card"><h3>보유 종목</h3><div id="hold"></div></div>
+    <div class="card"><h3>뉴스</h3><div id="news"></div></div>
+  </div>
+</main>
+<div id="toasts"></div>
+
+<dialog id="dNews">
+  <div class="bk" id="nBand"><strong id="nKind">속보</strong><time id="nTime"></time></div>
+  <div class="mb"><h2 id="nTitle"></h2><p id="nBody"></p><div class="chips" id="nChips"></div><button class="ok" id="nOk">확인</button></div>
+</dialog>
+
+<dialog id="dStart">
+  <div class="bk info"><strong>새 게임</strong><time>시드머니 1,000만 원</time></div>
+  <div class="mb">
+    <h2>어느 시대부터 투자할까요?</h2>
+    <p class="mu" style="font-size:14px">한 번 넘길 때마다 1주가 흐릅니다. 주가는 실제 역사의 큰 흐름을 따르되 매 판 조금씩 다르게 움직이고, 실제 역사가 끝난 뒤로는 가상 시나리오가 이어집니다.</p>
+    <div class="starts" id="starts"></div>
+    <button class="ok" id="sGo">시작하기</button>
+  </div>
+</dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const DAY=864e5, WK=7*DAY, W0=Date.UTC(1984,0,2);
+const pd=s=>{const p=s.split('-').map(Number);return Date.UTC(p[0]<50?2000+p[0]:1900+p[0],p[1]-1,p[2]||1)};
+const kf=s=>s.trim().split(/\s+/).map(x=>{const[d,v]=x.split(':');return[pd(d),Math.log(+v)]});
+const interp=(k,t)=>{const n=k.length;if(t<=k[0][0])return k[0][1];if(t>=k[n-1][0])return k[n-1][1];let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(k[m][0]<=t)lo=m;else hi=m}const a=k[lo],b=k[hi];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])};
+const weekOf=t=>Math.floor((t-W0)/WK);
+const HIST_END=pd('26-02-27');
+
+/* ---------- 실제 역사 근사: 종합지수 ---------- */
+const MK=kf(`84-01:120 84-12:142 85-09-20:135 85-12:163 86-06:220 86-12:272 87-04:400 87-10-16:520 87-10-23:470 87-12:525 88-06:700 88-12:907 89-04-01:1007 89-08:950 89-12:910 90-04:720 90-08-01:660 90-09-21:570 91-01-11:620 91-01-25:680 91-07:700 91-12:610 92-08-21:460 92-12:680 93-08-11:720 93-08-17:660 93-12:870 94-11-08:1140 95-06:880 95-12:880 96-06:870 96-12:650 97-01-23:690 97-03:640 97-06:780 97-08:700 97-10-20:600 97-11-21:490 97-12-15:375 97-12-31:376 98-03:520 98-06-16:280 98-08:310 98-10:330 98-12:560 99-03:600 99-07:1050 99-10:850 99-12:1028 00-01-04:1060 00-03-10:960 00-06:820 00-12:500 01-04:500 01-07:540 01-09-10:540 01-09-17:470 01-09-28:480 01-12:690 02-04:930 02-10:590 02-12:630 03-03-17:515 03-07:700 03-12:810 04-04:930 04-05-10:750 04-08:720 04-12:890 05-06:1000 05-12:1380 06-05:1460 06-06-14:1200 06-12:1430 07-02-27:1460 07-03-05:1380 07-07-25:2000 07-08-16:1640 07-10-31:2060 07-12:1900 08-03:1580 08-05:1890 08-07:1550 08-09-12:1480 08-09-19:1400 08-10-24:940 08-12:1120 09-03-02:1020 09-06:1400 09-09:1700 09-12:1680 10-04:1750 10-05-07:1640 10-05-25:1560 10-08:1750 10-12:2050 11-03-04:2010 11-03-15:1920 11-04-27:2230 11-08-01:2170 11-08-19:1740 11-09-26:1650 11-12:1830 12-04:2050 12-06:1780 12-09:2000 12-12:2000 13-06-25:1780 13-10:2060 14-07:2080 14-12:1915 15-04:2170 15-08-24:1830 15-11:2000 16-02:1840 16-06-24:1925 16-09:2050 16-11-09:1960 17-03:2160 17-07:2450 17-11:2560 18-01-29:2600 18-03-23:2410 18-06:2350 18-10-29:2000 19-01:2050 19-04:2250 19-08:1910 19-12:2200 20-01-22:2260 20-02-21:2160 20-03-19:1460 20-04:1900 20-06:2150 20-12:2870 21-01-25:3200 21-06-30:3300 21-10:2960 21-12:2980 22-01-28:2660 22-02-24:2650 22-04:2700 22-06-30:2330 22-08:2490 22-09-30:2150 22-12:2240 23-03:2400 23-07:2630 23-10-30:2280 23-12:2650 24-03:2750 24-07-11:2890 24-08-02:2680 24-08-05:2440 24-08-16:2700 24-11:2480 24-12-03:2500 24-12-09:2360 24-12-31:2400 25-03:2550 25-04-03:2490 25-04-09:2290 25-05:2600 25-06-20:3020 25-07:3200 25-09:3400 25-10-27:4000 25-11:3950 25-12:4200 26-01-23:4900 26-02-27:5100`);
+
+/* ---------- 종목: [id, 이름, 그룹, 상장, 상장폐지, 공모가, 베타, 일변동성, 지수대비 상대흐름, 상폐사유] ---------- */
+const S=[
+['trade','무역회사','ind','84-01','',8000,1,.018,'84-01:1 85-09:1 86-12:1.3 88-06:1.5 90-06:1.2 92-08:1.35 94-11:1.1 97-12:.55 99-12:.6 03-03:.55 07-10:.8 08-11:.6 11-04:.9 15-08:.45 18-03:.4 20-03:.35 21-06:.45 25-04:.33 26-02:.36'],
+['elec','전자회사','tech','84-01','',12000,1.05,.019,'84-01:1 87-10:1.1 88-12:1 92-08:1.1 95-11:2 96-12:1.3 98-06:1.6 99-12:2.4 00-12:2.3 02-04:3.2 03-03:3.4 04-04:3 05-12:2.6 07-10:1.8 08-11:2.4 10-12:2.6 12-12:4.4 13-06:3.6 14-12:3.6 15-08:3.2 17-11:5 18-10:4.6 19-12:5.2 20-12:6.6 21-01:7.2 22-09:5.4 24-07:6 24-11:4.3 25-06:4.3 25-10:6.2 26-02:7'],
+['oil','정유회사','energy','84-01','',9000,.9,.019,'84-01:1 86-03:.85 88-12:.8 90-07:.9 90-09-28:1.6 91-01-11:1.5 91-02:1 98-06:.9 00-12:1.2 03-03:1.3 05-08:1.8 07-10:2.2 08-06:2.6 08-12:1.4 11-04:2.6 12-12:1.6 14-06:1.4 14-12:.9 16-09:1.3 18-10:1.3 20-01:1.1 20-04-24:.55 21-06:.8 22-06:1.2 22-12:1 23-10:1.1 24-12:.75 26-02:.72'],
+['bank','은행','fin','84-01','',7000,.9,.015,'84-01:1 88-12:1.4 91-12:1.1 94-11:1 96-12:.75 97-07:.7 97-12:.3 98-06:.2 99-12:.25 02-04:.35 03-03:.28 05-12:.45 07-10:.5 08-11:.32 09-09:.4 11-04:.38 13-12:.3 16-02:.25 17-11:.3 20-03:.2 22-02:.28 23-03-03:.27 23-03-17:.22 24-03:.3 25-06:.32 26-02:.34'],
+['bld','건설회사','ind','84-01','',6000,1.2,.021,'84-01:1 87-10:1 88-12:1.8 91-12:.9 94-11:.8 96-12:.5 97-12:.18 98-06:.12 99-07:.2 01-09:.12 02-04:.22 05-12:.35 07-10:.55 08-11:.25 09-09:.35 11-04:.25 13-12:.15 15-06:.18 18-05:.17 20-03:.1 21-06:.13 22-10:.08 24-01:.07 26-02:.07'],
+['auto','자동차회사','ind','84-01','',10000,1.1,.019,'84-01:1 88-12:1.2 94-11:1 97-12:.5 99-12:.7 02-04:.8 04-12:.9 07-10:.7 08-11:.6 11-05:1.6 12-04:1.7 14-12:1 16-02:.85 18-10:.55 20-03:.45 21-01:1 22-09:.95 24-06:1.1 25-04:.8 25-12:.85 26-02:.88'],
+['sec','증권회사','fin','84-01','',5000,1.6,.024,'84-01:1 89-04:2 92-08:.8 94-11:1.1 97-12:.5 99-07:1.2 00-12:.5 05-12:.8 07-10:1.1 08-11:.55 11-04:.45 15-04:.45 18-01:.45 20-03:.3 21-06:.5 22-12:.4 24-03:.45 25-10:.75 26-02:.82'],
+['ship','조선회사','ind','84-01','',8000,1.2,.022,'84-01:1 88-12:.6 94-11:.5 97-12:.4 99-12:.5 03-03:.5 05-12:1 07-10:2.8 08-11:1.1 09-09:1.5 11-04:2.4 13-12:1.4 15-08:.35 16-06:.3 20-03:.2 21-06:.35 23-06:.45 24-07:.65 25-06:1 25-10:1.1 26-02:1.1'],
+['sea','해운회사','ind','84-01','17-03-10',6000,1.2,.025,'84-01:1 88-12:.7 94-11:.5 97-12:.3 99-12:.35 02-04:.4 04-12:1 07-10:1.8 08-06:1.6 08-11:.5 10-12:.6 11-12:.3 13-12:.12 15-06:.08 16-04:.05 16-08-26:.045 16-09-09:.022 17-01:.012 17-03:.004','법정관리 끝에 파산 선고, 상장폐지'],
+['def','방산회사','ind','84-01','',9000,.8,.018,'84-01:1 90-07:1 90-09:1.4 91-03:1.1 97-12:.7 01-10:.9 03-03:1.1 07-10:.8 10-12:1.4 14-12:1 17-09:1.2 20-03:.5 22-02:.7 22-06:1.5 23-10:1.6 24-12:3 25-06:5.5 26-02:5.8'],
+['pharm','제약회사','health','84-01','',11000,.7,.017,'84-01:1 89-04:.8 97-12:.7 00-12:.9 05-12:1 08-11:1.2 11-04:1 15-07:2 16-12:1.3 20-08:2 22-12:1.3 25-06:1.4 26-02:1.45'],
+['retail','백화점','cons','84-01','',9000,.9,.016,'84-01:1 89-04:1.3 94-11:1 97-12:.5 02-04:1.2 07-10:1.1 08-11:.8 11-04:1 15-12:.7 17-03:.55 20-03:.35 22-12:.3 25-06:.28 26-02:.3'],
+['food','식품회사','cons','84-01','',7000,.6,.014,'84-01:1 97-12:.9 08-11:1.6 13-12:2.2 20-03:1.8 22-12:1.6 25-06:2.2 26-02:2.3'],
+['air','항공사','cons','88-08-08','',6000,1.1,.021,'88-08:1 90-07:1 90-10:.6 91-03:.85 97-12:.5 99-12:.7 01-09-07:.6 01-09-21:.35 03-04:.35 05-12:.6 08-07:.35 09-09:.5 10-12:.6 14-12:.55 18-12:.45 20-02:.35 20-03-20:.2 20-11-13:.28 21-06:.3 23-03:.3 24-12:.27 26-02:.28'],
+['steel','철강회사','ind','88-06-10','',15000,1,.018,'88-06:1 94-11:.8 97-12:.7 99-12:.8 02-04:.9 04-04:1.3 07-10:2.4 08-11:1.3 11-04:1.4 15-12:.5 18-01:.8 20-03:.4 21-05:.6 23-07:1.1 24-12:.45 26-02:.42'],
+['tel','이동통신사','tech','89-11-07','',15000,1,.02,'89-11:1 94-11:2 96-12:2.5 97-12:2.2 99-12:10 00-03:8 00-12:5 02-04:4.5 05-12:2 08-11:2 12-12:1.2 17-11:1.3 20-03:1.2 22-09:1.1 25-06:.7 26-02:.62'],
+['jong','종합금융사','fin','90-03-05','98-03-06',12000,1.5,.024,'90-03:1 94-11:1.2 96-12:.8 97-07:.6 97-11:.25 97-12-08:.06 98-02:.01','외환위기로 영업인가 취소, 상장폐지'],
+['chip','반도체회사','tech','96-12-26','',25000,1.4,.03,'96-12:1 97-12:.5 99-12:1.8 01-09:.15 03-03:.1 04-04:.35 05-12:.45 07-10:.3 08-11:.25 10-04:.45 12-12:.45 15-04:.75 16-02:.5 18-05:1 19-01:.75 21-03:1 22-09:.75 23-06:1.05 24-07:1.35 24-11:1.15 25-01-24:1.2 25-01-31:1.05 25-06:1.6 25-10:2.2 26-02:2.6'],
+['dot','닷컴벤처','tech','99-06-14','01-12-14',5000,1.5,.05,'99-06:1 99-10:4 00-02-28:28 00-03-10:25 00-05:7 00-09:3 00-12:1.2 01-06:.6 01-10:.1 01-12:.02','자본잠식과 감사의견 거절로 상장폐지'],
+['portal','인터넷포털','tech','99-11-15','',10000,1.3,.034,'99-11:1 00-02-28:6 00-12:1.5 01-09:.6 03-03:1.2 04-04:2.5 05-12:6 07-10:8 08-11:4 10-12:6 13-12:13 16-12:13 18-07:11 20-03:9 21-07:15 22-09:6 24-07:5 25-06:6.5 26-02:6.2'],
+['card','신용카드사','fin','99-12-13','05-03-18',20000,1.4,.026,'99-12:1 00-03:1.2 02-04:1.8 02-10:.9 03-03:.2 03-11:.05 04-06:.04 05-03:.012','카드대란 부실로 채권단 관리 후 상장폐지'],
+['nuc','원전설비','energy','00-10-16','',15000,1.1,.022,'00-10:1 05-12:1.5 07-10:3.5 08-11:1.6 10-03:2.2 11-03-04:2.3 11-03-18:1.5 13-12:1 17-06:.5 20-03:.25 22-03:.55 23-12:.5 24-07:.9 25-06:2 25-10:2.6 26-02:2.7'],
+['ent','엔터테인먼트','cons','01-04-16','',3000,1.2,.034,'01-04:1 03-03:.6 05-12:1.2 08-11:.5 11-06:3.5 12-10:4.5 14-12:3 16-07:3.2 17-03:2 18-06:3 20-03:1.8 20-10:3.5 21-06:3.2 22-06:2.5 23-07:4.5 24-12:2.2 25-06:3.5 26-02:3.1'],
+['savings','저축은행','fin','02-06-10','11-06-03',10000,1.2,.024,'02-06:1 05-12:2 07-10:2.5 08-11:1.2 10-12:.9 11-02-11:.85 11-02-25:.4 11-04:.08 11-05:.02','영업정지 후 부실 확정으로 상장폐지'],
+['game','게임회사','tech','03-05-13','',12000,1.3,.03,'03-05:1 05-12:1.5 08-11:1.2 11-06:4.5 13-12:2.5 17-07:4 20-03:4.5 21-02:6 22-09:2 23-12:1.3 24-06:.9 25-06:1 26-02:1'],
+['bio','바이오회사','health','04-02-16','',8000,1.3,.034,'04-02:1 05-06:2.5 05-11-18:2.6 05-12-23:1.1 06-12:.9 08-11:.7 11-04:.9 13-12:1.3 15-07:3.5 16-12:1.8 18-01:3.5 18-12:2 20-08:3.6 21-02:3.2 22-09:1.5 23-08:1.3 24-12:1.6 25-10:1.5 26-02:1.55'],
+['cos','화장품회사','cons','06-06-12','',30000,1,.024,'06-06:1 08-11:.9 11-06:1.5 13-12:1.8 15-07:5.5 16-07:4.2 17-03:2.5 18-05:3.2 20-03:1.3 21-06:1.5 22-10:.8 23-12:.6 24-06:.9 25-06:.8 26-02:.82'],
+['travel','여행사','cons','06-11-13','',20000,1.1,.024,'06-11:1 08-11:.4 11-06:.9 15-06:1.6 17-03:1 18-06:1.3 19-07:1.05 19-08:.8 20-01:.75 20-03-20:.35 20-11-13:.5 22-06:.55 23-08:.6 25-06:.45 26-02:.45'],
+['batt','2차전지소재','energy','07-07-16','',6000,1.3,.035,'07-07:1 08-11:.6 10-12:1.2 11-06:1.4 14-12:.8 17-12:1.6 19-08:1.1 20-12:4 21-08:6.5 22-05:5 22-12:6 23-07-26:22 23-10:12 24-07:6 24-12:3.5 25-04:2.5 25-10:3.2 26-02:3.1'],
+['kit','진단키트회사','health','10-08-09','',4000,1,.033,'10-08:1 12-12:.8 15-06:1.1 17-12:.9 19-12:.6 20-01-17:.65 20-02-28:3.5 20-03-20:6.5 20-08:9 20-11-06:7 20-11-13:5.5 21-06:4 22-03:3.5 22-12:2 23-12:1.1 25-06:.8 26-02:.75'],
+['meta','메타버스회사','tech','21-03-15','23-11-17',15000,1.6,.05,'21-03:1 21-11:3.2 22-03:1.2 22-09:.45 23-04:.2 23-09:.05 23-11:.01','매출 부진과 자본잠식으로 상장폐지'],
+['ai','AI소프트웨어','tech','23-02-13','',20000,1.5,.04,'23-02:1 23-06:1.6 23-10:1 24-03:1.8 24-07:1.5 24-08-05:1.2 25-01-24:1.6 25-01-31:1.9 25-02:2 25-04:1.4 25-10:2.8 26-02:3'],
+['robot','로봇회사','tech','23-10-05','',26000,1.4,.04,'23-10:1 24-02:3.2 24-07:2 24-12:2 25-06:2.5 26-02:2.9'],
+];
+const STK=S.map(a=>({id:a[0],n:a[1],g:a[2],lt:pd(a[3]),xt:a[4]?pd(a[4]):0,p:a[5],b:a[6],s:a[7],ov:kf(a[8]),why:a[9]||'',fut:0}));
+const NAME=Object.fromEntries(STK.map(s=>[s.id,s.n]));
+
+/* ---------- 역사 사건 [날짜, 속보여부, 제목, 개요, 수혜, 피해] ---------- */
+const EV=[
+['85-09-22',1,'플라자 합의 — 달러 약세 유도','미국·일본·서독·프랑스·영국 재무장관이 뉴욕 플라자호텔에 모여 달러 가치를 끌어내리기로 합의했다. 엔화가 급등하면서 일본 제품과 경쟁하던 국내 수출 기업의 가격 경쟁력이 크게 높아질 전망이다.','trade elec auto','' ],
+['86-03-10',0,'3저 호황 본격화','저유가·저금리·저달러의 ‘3저’ 현상 속에 수출이 폭발적으로 늘고 있다. 사상 첫 경상수지 흑자가 눈앞이다.','trade sec bld',''],
+['87-10-19',1,'블랙먼데이 — 다우지수 하루 22.6% 폭락','뉴욕 증시가 하루 만에 22.6% 무너지며 사상 최대 일일 하락률을 기록했다. 프로그램 매매와 포트폴리오 보험의 기계적 매도가 공포를 키웠고, 전 세계 증시가 연쇄 급락하고 있다.','','sec trade elec'],
+['88-09-17',0,'서울 올림픽 개막','서울 올림픽이 개막했다. 내수 소비와 건설 경기, 증시 열기가 정점을 향하고 있다.','bld retail sec',''],
+['89-04-01',0,'종합주가지수 사상 첫 1000 돌파','3저 호황과 국민주 보급 열풍 속에 지수가 1000을 넘어섰다. 증권사 객장마다 인파가 몰리고 있다.','sec',''],
+['89-12-29',0,'일본 닛케이 사상 최고치','일본 증시가 3만8천 선을 넘으며 사상 최고치를 썼다. 부동산과 주식 가격이 실물과 동떨어졌다는 경고도 나온다.','',''],
+['90-08-02',1,'이라크, 쿠웨이트 전격 침공','이라크군이 쿠웨이트를 점령했다. 국제유가가 두 달 새 두 배 이상 치솟을 기세이며, 중동 건설 현장과 항공·무역 업계에 비상이 걸렸다.','oil def','air trade bld'],
+['91-01-17',1,'걸프전 개전 — ‘사막의 폭풍’ 작전','미국 주도의 다국적군이 이라크 공습을 시작했다. 단기전 기대가 퍼지며 국제유가는 오히려 급락하고 증시는 반등하고 있다.','air trade','oil'],
+['91-12-26',0,'소련 해체','소비에트 연방이 공식 해체되며 냉전이 막을 내렸다.','trade','def'],
+['92-01-03',0,'증시 외국인 직접투자 허용','국내 증시가 외국인 투자자에게 처음 열렸다. 저PER 우량주에 외국인 매수가 몰린다.','elec bank',''],
+['92-08-24',0,'한중 수교','한국과 중국이 국교를 맺었다. 거대한 중국 시장을 향한 무역 확대 기대감이 크다.','trade steel',''],
+['93-08-12',1,'금융실명제 전격 실시','대통령 긴급명령으로 모든 금융거래에 실명 사용이 의무화됐다. 지하자금 이탈 우려에 증시가 이틀 연속 급락하고 있다.','','sec bank'],
+['94-11-08',0,'반도체 호황, 지수 1100 돌파','메모리 가격 급등으로 반도체 업체 이익이 사상 최대다. 지수도 5년 만에 1100을 넘었다.','elec',''],
+['95-08-24',0,'윈도95 출시와 인터넷 시대','새 운영체제 출시와 함께 PC·인터넷 보급이 빨라지고 있다.','elec tel',''],
+['96-12-12',0,'OECD 가입','한국이 경제협력개발기구에 29번째 회원국으로 가입했다. 자본시장 개방이 가속된다.','',''],
+['97-01-23',0,'한보철강 부도','재계 14위 한보그룹이 5조 원대 부채를 안고 쓰러졌다. 대기업 연쇄 부도 공포가 번진다.','','bank jong bld steel'],
+['97-07-02',1,'태국 바트화 폭락 — 아시아 외환위기 시작','태국이 고정환율제를 포기하자 바트화가 하루 만에 20% 가까이 폭락했다. 위기는 인도네시아·말레이시아로 번지고, 단기 외채가 많은 한국 금융기관도 흔들린다.','','jong bank trade'],
+['97-11-21',1,'IMF 구제금융 신청','정부가 국제통화기금에 긴급 자금 지원을 요청했다. 환율은 달러당 2천 원에 육박하고, 기업과 금융사의 연쇄 도산이 이어지고 있다. 고금리·긴축과 대규모 구조조정이 불가피하다.','','jong bank bld sec retail'],
+['98-02-17',0,'종합금융사 대거 인가 취소','부실 종금사 10곳이 문을 닫는다. 남은 종금사도 생존을 장담하기 어렵다.','','jong'],
+['98-08-17',0,'러시아 모라토리엄 선언','러시아가 외채 지급을 중단했다. 헤지펀드 LTCM이 파산 위기에 몰리며 세계 금융시장이 출렁인다.','','sec bank'],
+['99-07-05',0,'바이코리아·코스닥 열풍','뮤추얼펀드에 돈이 몰리고 코스닥 벤처주는 연일 상한가다. ‘인터넷’이란 단어만 붙어도 주가가 뛴다.','dot portal sec tel',''],
+['00-03-10',1,'나스닥 정점 — 닷컴 버블 붕괴 시작','나스닥 지수가 5,000을 넘어 정점을 찍은 뒤 급락을 시작했다. 적자 인터넷 기업들의 실체 없는 가치에 의문이 커지며 벤처주가 폭락하고 있다.','','dot portal tel chip'],
+['00-06-13',0,'남북정상회담','분단 이후 첫 남북정상회담이 평양에서 열렸다. 대북 경협 기대감이 커진다.','bld','def'],
+['01-09-11',1,'9·11 테러 — 미국 본토 공격','납치된 여객기들이 뉴욕 세계무역센터와 워싱턴 국방부에 충돌했다. 뉴욕 증시는 나흘간 문을 닫았고, 재개장과 함께 폭락이 예상된다. 항공·여행 업계는 직격탄이다.','def oil','air travel trade'],
+['01-12-02',0,'엔론 파산','회계 부정이 드러난 미국 에너지 기업 엔론이 파산했다. 기업 회계 신뢰가 흔들린다.','',''],
+['02-06-25',0,'월드컵 4강 신화','한일 월드컵에서 한국이 4강에 올랐다. 소비 심리가 살아나고 있다.','retail ent',''],
+['03-03-11',0,'카드대란 — 카드사 유동성 위기','무분별한 카드 발급으로 신용불량자가 급증했다. 카드사들이 자금난에 빠졌다.','','card bank'],
+['03-03-20',1,'이라크 전쟁 개시','미국과 영국이 이라크를 공격했다. 불확실성 해소 기대 속에 증시는 오히려 바닥을 다지고 있다.','def','air'],
+['03-04-02',0,'사스(SARS) 확산','중국과 홍콩에서 신종 호흡기 질환이 번지고 있다. 아시아 여행 수요가 급감한다.','pharm','air travel'],
+['04-04-29',0,'차이나 쇼크','중국이 경기 과열을 잡겠다며 긴축을 예고하자 철강·조선 등 중국 관련주가 급락했다.','','steel ship trade'],
+['05-12-15',1,'줄기세포 논문 조작 의혹','세계적 성과로 주목받던 줄기세포 연구 논문이 조작됐다는 의혹이 사실로 드러나고 있다. 바이오 테마주가 일제히 무너진다.','','bio pharm'],
+['06-06-12',0,'신흥국 증시 급락','미국 금리 인상 우려로 신흥국에서 자금이 빠져나가고 있다.','','sec'],
+['07-02-27',0,'상하이 증시 하루 9% 폭락','중국 증시 급락이 세계 증시로 번졌다.','','steel ship'],
+['07-08-09',1,'서브프라임 모기지 사태','프랑스 BNP파리바가 미국 비우량 주택담보대출 펀드의 환매를 중단했다. 주택 거품이 꺼지며 부실 채권의 규모를 아무도 모른다는 공포가 퍼진다.','','bank sec bld'],
+['07-10-31',0,'코스피 2000 시대, 조선·해운 슈퍼사이클','중국 성장과 원자재 붐에 조선·해운·철강이 사상 최대 호황이다.','ship sea steel',''],
+['08-03-16',0,'베어스턴스 긴급 매각','미국 5위 투자은행 베어스턴스가 헐값에 팔렸다.','','sec bank'],
+['08-07-11',0,'국제유가 배럴당 147달러','유가가 사상 최고치를 찍었다. 항공사는 비명을 지르고 정유사는 호황이다.','oil','air sea'],
+['08-09-15',1,'리먼 브라더스 파산','158년 역사의 미국 4위 투자은행 리먼 브라더스가 파산보호를 신청했다. 금융기관 간 신뢰가 무너지며 자금 시장이 얼어붙었고, 글로벌 금융위기가 본격화됐다. 환율이 치솟고 외국인 매도가 쏟아진다.','','sec bank ship sea bld'],
+['09-03-18',1,'연준, 대규모 양적완화','미 연준이 국채·주택저당증권을 1조 달러 넘게 사들이겠다고 발표했다. 바닥을 확인했다는 기대 속에 반등이 시작된다.','sec bank elec auto',''],
+['10-04-27',0,'유럽 재정위기 — 그리스 신용등급 정크 강등','그리스 국채가 투기 등급으로 떨어졌다. 포르투갈·스페인으로 위기 전염 우려가 커진다.','','bank'],
+['10-11-23',0,'연평도 포격','북한이 연평도에 포격을 가했다. 방산주가 급등한다.','def',''],
+['11-02-17',0,'저축은행 연쇄 영업정지','부동산 PF 부실로 저축은행들이 줄줄이 영업정지됐다.','','savings bld'],
+['11-03-11',1,'동일본 대지진·후쿠시마 원전 사고','규모 9.0의 대지진과 쓰나미가 일본 동북부를 덮쳤다. 후쿠시마 원전에서 폭발과 방사능 누출이 발생해 세계 원전 정책이 흔들린다. 일본 부품 공급 차질로 경쟁 업종은 반사이익이 기대된다.','oil steel auto','nuc travel'],
+['11-08-05',1,'미국 신용등급 사상 첫 강등','S&P가 미국 국가신용등급을 AAA에서 AA+로 낮췄다. 유럽 위기와 겹치며 세계 증시가 패닉에 빠졌다. 코스피는 하루 만에 수십 포인트씩 무너진다.','','sec auto ship'],
+['12-07-26',0,'ECB 총재 “유로 지키려 무엇이든 하겠다”','유럽중앙은행 총재의 한 마디에 유로존 위기가 진정세로 돌아섰다.','bank',''],
+['13-05-22',0,'테이퍼 탠트럼','연준이 양적완화 축소를 시사하자 신흥국 통화와 증시가 흔들렸다.','','sec'],
+['14-11-27',0,'OPEC 감산 거부 — 유가 폭락','산유국들이 감산을 거부하며 국제유가가 반 토막 났다.','air','oil ship'],
+['15-07-01',0,'바이오·화장품 열풍','중국 관광객 특수와 신약 기술수출 소식에 바이오·화장품주가 고공행진이다.','bio cos pharm',''],
+['15-08-11',0,'위안화 기습 절하','중국이 위안화 가치를 사흘간 4% 넘게 내렸다. 글로벌 증시가 동반 급락했다.','','trade steel'],
+['16-06-24',1,'브렉시트 — 영국, EU 탈퇴 결정','국민투표 결과 영국이 유럽연합을 떠나기로 했다. 파운드화가 31년 만에 최저로 추락하고 안전자산으로 돈이 몰린다.','','bank sec'],
+['16-07-08',0,'사드 배치 결정','한반도 사드 배치 결정에 중국이 강하게 반발하고 있다.','def','cos ent travel'],
+['16-08-31',0,'국내 1위 해운사 법정관리','유동성 위기에 몰린 대형 해운사가 결국 법정관리에 들어갔다. 세계 곳곳에서 선박이 압류된다.','','sea'],
+['16-11-09',0,'트럼프 미국 대통령 당선','예상을 깬 결과에 증시가 출렁였다. 보호무역 우려가 커진다.','def','trade'],
+['17-03-03',0,'중국 한국 단체관광 금지','중국이 한국행 단체관광을 막았다. 면세점·화장품·엔터주가 급락한다.','','cos ent retail travel'],
+['17-09-03',0,'북한 6차 핵실험','한반도 긴장이 고조되고 있다.','def',''],
+['18-03-22',1,'미중 무역전쟁 개시','미국이 중국산 제품에 대규모 관세를 매기겠다고 발표하자 중국도 보복에 나섰다. 세계 공급망과 수출 의존 국가의 증시가 흔들린다.','','trade chip steel'],
+['18-10-10',0,'미국발 금리 쇼크','미국 국채 금리 급등에 10월 내내 증시가 급락했다.','','chip bio'],
+['19-07-04',0,'일본 수출규제','일본이 반도체 핵심 소재 수출을 제한했다. 일본 여행 불매 운동이 확산된다.','','travel chip'],
+['20-01-20',0,'국내 첫 신종 코로나 확진자','중국 우한에서 시작된 감염병이 국내에 들어왔다.','kit pharm','travel air'],
+['20-03-11',1,'WHO, 코로나19 팬데믹 선언','세계보건기구가 팬데믹을 선언했다. 각국이 국경을 닫고 봉쇄에 들어가면서 항공·여행·유통이 멈춰 섰다. 전 세계 증시가 서킷브레이커 속에 폭락하고 있다.','kit game pharm','air travel oil retail bld'],
+['20-03-23',0,'연준 무제한 양적완화','연준이 한도 없는 자산 매입을 선언했다. 유동성 랠리의 시작이다.','sec elec portal',''],
+['20-04-20',0,'WTI 원유 선물 마이너스 유가','저장 공간이 바닥나며 원유 선물 가격이 사상 처음 마이너스로 떨어졌다.','','oil'],
+['20-11-09',1,'코로나 백신 예방효과 90% 발표','화이자 백신 임상 결과가 발표되자 경기 재개 기대에 항공·여행주가 폭등했다. 진단키트 등 코로나 수혜주는 급락하고 있다.','air travel retail','kit'],
+['21-01-07',0,'동학개미 열풍, 코스피 3000 돌파','개인 투자자 자금이 증시로 몰리며 지수가 사상 처음 3000을 넘었다.','sec batt',''],
+['21-11-01',0,'메타버스 테마 과열','가상세계 관련주에 투기성 자금이 몰리고 있다.','meta game',''],
+['22-02-24',1,'러시아, 우크라이나 전면 침공','러시아군이 우크라이나 국경을 넘었다. 서방의 고강도 제재와 함께 국제유가·곡물 가격이 폭등하고, 유럽에서는 재무장 움직임이 시작됐다.','def oil','air travel'],
+['22-06-15',1,'연준 ‘자이언트 스텝’','40년 만의 인플레이션에 연준이 기준금리를 한 번에 0.75%p 올렸다. 성장주와 기술주의 가치가 급격히 깎이고 있다.','bank','portal game bio meta'],
+['22-09-28',0,'레고랜드 사태 — 단기자금시장 경색','지방 공기업 채무 불이행 선언으로 부동산 PF와 단기 자금시장이 얼어붙었다.','','bld sec'],
+['22-11-30',1,'대화형 AI 챗봇 공개','사람처럼 대화하는 생성형 AI가 공개되어 두 달 만에 사용자 1억 명을 모았다. AI 반도체와 소프트웨어가 차세대 산업 주도권 경쟁의 중심이 된다.','chip elec portal',''],
+['23-03-10',1,'실리콘밸리은행(SVB) 파산','미국 16위 은행이 뱅크런 이틀 만에 무너졌다. 금리 급등으로 채권 손실이 커진 은행들에 대한 불안이 번지고 있다.','','bank sec'],
+['23-07-26',0,'2차전지 광풍 정점','개인 투자자 매수가 몰린 2차전지 소재주가 하루 수십 % 급등락하고 있다.','batt steel',''],
+['23-10-07',0,'이스라엘-하마스 전쟁','중동에서 다시 전쟁이 벌어졌다. 유가와 방산주가 오른다.','def oil','air'],
+['24-02-26',0,'기업 밸류업 프로그램','저평가된 기업의 주주환원을 유도하는 정책이 발표됐다. 저PBR 금융·자동차주가 강세다.','bank sec auto',''],
+['24-03-18',0,'AI 메모리(HBM) 품귀','AI 서버용 고대역폭 메모리 수요가 공급을 크게 넘어선다.','chip elec',''],
+['24-08-05',1,'엔캐리 트레이드 청산 — 아시아 블랙먼데이','일본은행 금리 인상과 미국 경기 침체 우려가 겹치며 엔화로 빌린 투자자금이 한꺼번에 회수됐다. 코스피는 하루 8% 넘게 폭락해 사상 최대 낙폭을 기록했다.','','chip batt ai'],
+['24-11-06',0,'트럼프 재선','미국 대선 결과로 관세 정책 불확실성이 커졌다. 방산·조선은 기대감이 높다.','def ship','batt trade'],
+['24-12-03',1,'비상계엄 선포 후 해제','늦은 밤 비상계엄이 선포됐다가 국회 의결로 수 시간 만에 해제됐다. 정치 불확실성에 원화가 약세를 보이고 외국인 매도가 이어지고 있다.','','bank sec retail'],
+['25-01-27',0,'저비용 AI 모델 쇼크','적은 비용으로 만든 고성능 AI 모델이 공개되며 AI 반도체 고점 논란이 일었다.','ai','chip'],
+['25-04-02',1,'미국 상호관세 발표','미국이 거의 모든 교역국에 높은 상호관세를 부과하겠다고 발표했다. 세계 증시가 2020년 이후 최대 폭으로 급락하고 있다.','','trade auto chip elec'],
+['25-04-09',0,'관세 90일 유예','미국이 상호관세 부과를 90일 미루기로 하자 증시가 폭등했다.','trade auto chip',''],
+['25-06-20',0,'코스피 3000 회복','자본시장 제도 개선 기대 속에 지수가 3년 반 만에 3000을 넘었다.','sec bank',''],
+['25-08-25',0,'한미 조선 협력 확대','미국 조선업 재건 협력 기대로 조선주가 사상 최고가 행진이다.','ship def',''],
+['25-10-27',0,'코스피 사상 첫 4000 돌파','AI 메모리 초호황과 외국인 매수에 지수가 4000 고지를 밟았다.','chip elec sec',''],
+['26-01-23',0,'코스피 랠리 지속','반도체 실적 기대와 자금 유입으로 지수가 사상 최고치를 잇따라 경신하고 있다.','chip sec',''],
+].map(e=>({t:pd(e[0]),big:e[1],title:e[2],body:e[3],up:e[4]?e[4].split(' '):[],dn:e[5]?e[5].split(' '):[]}));
+
+const ERA=[['84-01','고도성장기'],['86-03','3저 호황'],['89-04','지수 1000 시대'],['90-01','버블 붕괴·걸프전'],['92-01','자본시장 개방'],['94-06','반도체 호황'],['97-01','부도 도미노'],['97-07','아시아 외환위기'],['97-11-21','IMF 외환위기'],['98-10','V자 회복'],['99-06','닷컴 버블'],['00-03-10','닷컴 붕괴'],['01-09-11','테러와의 전쟁'],['03-04','중국 성장기'],['05-06','적립식 펀드 붐'],['07-08','서브프라임'],['08-09-15','글로벌 금융위기'],['09-03','양적완화 랠리'],['10-04','유럽 재정위기'],['11-08','박스피'],['16-11','반도체 슈퍼사이클'],['18-03','무역전쟁'],['20-02','코로나 팬데믹'],['20-04','유동성 랠리'],['22-01','인플레이션·긴축'],['23-01','AI 시대'],['25-06','대세 상승장']].map(e=>[pd(e[0]),e[1]]);
+
+/* ---------- 가상 미래 ---------- */
+const POOL=[['quant','양자컴퓨터','tech'],['space','우주항공','ind'],['fusion','핵융합에너지','energy'],['human','휴머노이드로봇','tech'],['obes','비만치료제','health'],['auton','자율주행','tech'],['h2','수소에너지','energy'],['uam','도심항공','ind'],['dex','디지털자산거래소','fin'],['g6','6G통신','tech'],['bci','뇌-컴퓨터연결','health'],['clim','기후테크','energy'],['farm','스마트팜','cons'],['supc','초전도소재','tech'],['pet','반려동물헬스','cons'],['gene','유전자치료','health']];
+const TPL=[
+ {w:3,big:0,t:'중앙은행 기준금리 인하',b:'물가가 안정되자 중앙은행이 금리를 내렸다. 성장주와 건설주에 숨통이 트인다.',m:.03,e:{tech:.05,bld:.08,sec:.06}},
+ {w:3,big:0,t:'인플레이션 재점화, 금리 인상',b:'물가 지표가 다시 치솟자 중앙은행이 금리를 올렸다.',m:-.05,e:{tech:-.06,bld:-.08,bank:.04,bio:-.08}},
+ {w:1,big:1,t:'중동 전면전 발발',b:'중동에서 대규모 무력 충돌이 벌어졌다. 호르무즈 해협 봉쇄 우려에 국제유가가 폭등하고 안전자산 선호가 강해지고 있다.',m:-.06,e:{oil:.18,def:.2,air:-.18,travel:-.14,sea:.1}},
+ {w:.6,big:1,t:'신종 감염병 팬데믹',b:'전파력이 강한 새 호흡기 바이러스가 대륙을 넘어 번지고 있다. 각국이 국경 통제에 들어가며 항공·여행이 멈췄고, 진단·백신 기업에는 주문이 쏟아진다.',m:-.2,e:{kit:.8,bio:.25,pharm:.15,game:.1,air:-.4,travel:-.45,retail:-.2,ent:-.2},n:3},
+ {w:1,big:1,t:'AI 버블 붕괴 우려',b:'천문학적 AI 투자에 비해 수익이 나지 않는다는 보고서가 잇따르며 AI 관련주가 무너지고 있다. 데이터센터 투자 축소설에 반도체도 동반 급락한다.',m:-.09,e:{ai:-.35,chip:-.28,elec:-.15,robot:-.25,human:-.25},n:3},
+ {w:2,big:0,t:'차세대 AI 모델 쇼크',b:'추론 능력이 크게 향상된 새 AI 모델이 공개되며 생산성 혁명 기대가 커진다.',m:.03,e:{ai:.25,chip:.18,elec:.08,robot:.12,human:.15}},
+ {w:.5,big:1,t:'대형 글로벌 은행 파산',b:'파생상품 손실을 감당하지 못한 대형 글로벌 은행이 파산을 신청했다. 금융기관 간 거래가 얼어붙으며 세계 증시가 공황에 빠졌다.',m:-.22,e:{bank:-.25,sec:-.3,dex:-.3,bld:-.15},n:4},
+ {w:2,big:0,t:'반도체 슈퍼사이클 진입',b:'메모리 가격이 수개월 연속 오르며 반도체 업체 실적 전망이 상향되고 있다.',m:.03,e:{chip:.25,elec:.12}},
+ {w:1.5,big:0,t:'국제유가 폭락',b:'산유국 증산 경쟁으로 유가가 급락했다.',m:0,e:{oil:-.2,air:.12,sea:.05}},
+ {w:1.5,big:0,t:'대형 자유무역협정 타결',b:'주요 교역국과 관세 철폐 협정이 타결됐다.',m:.025,e:{trade:.15,auto:.1,steel:.06}},
+ {w:1.5,big:1,t:'관세 전쟁 재점화',b:'최대 교역국이 수입품 전반에 고율 관세를 예고하고 상대국도 보복을 선언했다. 수출 의존도가 높은 업종이 직격탄을 맞고 있다.',m:-.08,e:{trade:-.16,auto:-.14,chip:-.1,steel:-.1}},
+ {w:1.5,big:0,t:'한반도 긴장 고조',b:'군사적 긴장이 높아지며 외국인 매도가 늘고 있다.',m:-.05,e:{def:.15}},
+ {w:1,big:0,t:'남북 경제협력 기대',b:'대화 재개 소식에 경협 관련주가 들썩인다.',m:.02,e:{bld:.15,steel:.1,def:-.1}},
+ {w:1.2,big:0,t:'부동산 PF 부실 확산',b:'미분양이 쌓이며 건설사 연쇄 부도 우려가 커지고 있다.',m:-.03,e:{bld:-.25,bank:-.08,sec:-.1}},
+ {w:1,big:0,t:'K-콘텐츠 글로벌 흥행',b:'한국 드라마와 음악이 다시 세계를 휩쓸고 있다.',m:0,e:{ent:.25,game:.08,cos:.12,food:.1}},
+ {w:1.5,big:0,t:'증시 활황, 신규 투자자 급증',b:'증권 계좌 개설이 폭증하고 거래대금이 사상 최대다.',m:.04,e:{sec:.2}},
+ {w:.35,big:1,t:'블랙스완 — 원인 모를 대폭락',b:'알고리즘 매매가 연쇄적으로 매도를 쏟아내며 세계 증시가 하루 만에 두 자릿수 하락했다. 원인 분석도 끝나기 전에 공포가 번지고 있다.',m:-.18,e:{sec:-.15},n:2},
+ {w:1,big:0,t:'휴머노이드 로봇 양산 개시',b:'사람 형태 로봇의 대량생산이 시작됐다.',m:0,e:{human:.4,robot:.25},need:'human robot'},
+ {w:.8,big:1,t:'핵융합 발전 실증 성공',b:'핵융합 실증로가 투입 에너지보다 많은 전력을 장시간 생산하는 데 성공했다. 에너지 산업 판도가 바뀔 수 있다는 기대에 관련주가 폭등한다.',m:.02,e:{fusion:.7,oil:-.12,nuc:-.1},need:'fusion'},
+ {w:.8,big:1,t:'양자컴퓨터, 기존 암호 해독 시연',b:'양자컴퓨터가 현행 공개키 암호를 실제로 깨는 데 성공했다. 금융권 보안 체계 전면 교체가 불가피하다.',m:-.03,e:{quant:.6,bank:-.08,dex:-.25},need:'quant'},
+ {w:1,big:0,t:'비만치료제 임상 3상 대성공',b:'새 치료제가 임상에서 체중 25% 감량 효과를 보였다.',m:0,e:{obes:.45,pharm:.1,food:-.05},need:'obes'},
+ {w:1,big:0,t:'우주 관광 상용화',b:'민간 우주선의 정기 관광 운항이 시작됐다.',m:0,e:{space:.4,travel:.05},need:'space'},
+ {w:1,big:0,t:'원전 수출 대형 수주',b:'해외 원전 건설 프로젝트를 따냈다.',m:.01,e:{nuc:.25,bld:.06}},
+ {w:1,big:0,t:'전기차 수요 둔화',b:'보조금 축소로 전기차 판매가 꺾였다.',m:-.01,e:{batt:-.18,auto:-.05,h2:.05}},
+ {w:1,big:0,t:'조선 수주 랠리',b:'친환경 선박 발주가 쏟아진다.',m:.01,e:{ship:.2,steel:.05}},
+ {w:.8,big:1,t:'초강력 지진, 아시아 공급망 마비',b:'대규모 지진으로 아시아 주요 생산 거점이 멈췄다. 반도체·자동차 부품 공급 차질이 수개월 이어질 전망이다.',m:-.08,e:{bld:.15,chip:-.08,auto:-.1,travel:-.12,steel:.05},n:2},
+];
+
+/* ---------- 난수 ---------- */
+const mul=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+let R,RN;const nrm=()=>{let u=0,v=0;while(!u)u=R();v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+
+/* ---------- 시뮬레이션 ---------- */
+let sim;
+function newSim(seed){
+ R=mul(seed);
+ sim={i:0,mk:{c:[],d1:0,d2:0,pe:MK[0][1],lp:MK[0][1],vm:1,rg:1},st:[],news:[],pend:[],ipoW:0,pool:0,poolOrd:POOL.map((p,k)=>k).sort(()=>R()-.5),flags:[],mkMu:0};
+ for(const d of STK)sim.st.push(mkStock(d));
+}
+function mkStock(d){return{d,on:0,dead:0,c:[],d1:0,d2:0,pe:0,lo:0,sc:0,vm:1,ath:0,kill:0,mu:0,bv:(4e9/d.p)*(.6+R()*.8),lw:0}}
+const fri=i=>W0+i*WK+4*DAY;
+function step(){
+ const i=sim.i,t0=W0+i*WK,t1=t0+WK,f=fri(i),hist=f<=HIST_END,out={big:[],listed:[],dead:[],warn:[]},mk=sim.mk;
+ const boost={};
+ const addNews=(o)=>{o.w=i;sim.news.push(o);if(o.big)out.big.push(o);for(const s of(o.up||[]).concat(o.dn||[]))boost[s]=2.6};
+ // 신규 상장
+ for(const s of sim.st)if(!s.on&&!s.dead&&s.d.lt<t1){
+  s.on=1;s.lw=i;const lm=hist?interp(MK,f):mk.lp;const lo=s.d.fut?0:interp(s.d.ov,f);
+  s.sc=Math.log(s.d.p)-s.d.b*lm-lo;s.lo=lo;s.pe=Math.log(s.d.p);s.prevC=s.d.p;
+  if(i>0){addNews({title:`${s.d.n} 신규 상장`,body:`공모가 ${fmt(s.d.p)}원으로 거래를 시작합니다.`,kind:'ipo'});out.listed.push(s)}
+ }
+ // 사건
+ if(hist){for(const e of EV)if(e.t>=t0&&e.t<t1)addNews({title:e.title,body:e.body,big:e.big,up:e.up,dn:e.dn,kind:'ev'})}
+ else futureEvents(i,addNews);
+ // 상장폐지 (역사)
+ for(const s of sim.st)if(s.on&&s.d.xt){
+  if(!s.kill&&s.d.xt-28*DAY<t1){s.kill=weekOf(s.d.xt);addNews({title:`${s.d.n} 상장폐지 결정`,body:`${s.d.why}. 상장폐지 전까지 정리매매가 진행됩니다.`,kind:'kill',sid:s.d.id});out.warn.push(s)}
+ }
+ // 지수 경로
+ const prevM=mk.pe;let lm;
+ if(hist){lm=interp(MK,f);mk.lp=lm}
+ else{
+  if(R()<.02)mk.rg=R()<.35?0:R()<.6?1:2;
+  const dr=[.0035,.0012,-.0045][mk.rg],sg=[.016,.019,.028][mk.rg];
+  mk.lp+=dr+sg*nrm()+takePend('mkt');lm=mk.lp;
+ }
+ const dM=lm-prevM;mk.vm=Math.max(1,mk.vm*.85,Math.min(3.2,1+Math.abs(dM)*14));
+ // 지수 일별
+ const mc=[];let o,h=-1e9,l=1e9,c;
+ const mprev=mk.c.length?mk.c[mk.c.length-1].c:Math.exp(lm);
+ for(let d=0;d<5;d++){
+  mk.d1=mk.d1*.86+.0075*mk.vm*nrm();mk.d2=mk.d2*.985+.0028*nrm();
+  const tg=prevM+(lm-prevM)*(d+1)/5;const v=Math.exp(tg+mk.d1+mk.d2);
+  const op=d?mc[d-1]:mprev*Math.exp(.002*nrm());
+  mc.push(v);if(!d)o=op;
+  h=Math.max(h,Math.max(op,v)*Math.exp(Math.abs(nrm())*.004*mk.vm));l=Math.min(l,Math.min(op,v)/Math.exp(Math.abs(nrm())*.004*mk.vm));
+ }
+ c=mc[4];const mret=Math.log(c/mprev);
+ mk.c.push({w:i,o,h,l,c,v:Math.round(3e8*(1+i/52*.12)*Math.exp(.25*nrm())*(1+Math.abs(mret)*14)*(Object.keys(boost).length?1.3:1))});
+ mk.pe=lm;
+  // 종목
+ for(const s of sim.st){
+  if(!s.on||s.dead)continue;
+  const d=s.d;let lo;
+  if(hist&&!d.fut){lo=interp(d.ov,f);s.lo=lo}
+  else{
+   if(R()<.012)s.mu=nrm()*.0018;
+   s.lo+=s.mu+(d.s*.9)*nrm()+takePend(d.id)+takePend(d.g);
+   s.lo-=.002*s.lo;
+   lo=s.lo;
+  }
+  const end=s.sc+d.b*lm+lo;const prev=s.pe;
+  s.vm=Math.max(1,s.vm*.85,Math.min(3,1+Math.abs(end-prev)*10));
+  const pc=s.c.length?s.c[s.c.length-1].c:Math.exp(prev);
+  let oo,hh=-1,ll=1e18,cl=pc;const ds=[];
+  for(let k=0;k<5;k++){
+   s.d1=s.d1*.88+d.s*.6*s.vm*nrm();s.d2=s.d2*.985+d.s*.3*nrm();
+   const tg=prev+(end-prev)*(k+1)/5;
+   const v=Math.max(1,Math.exp(tg+s.d1+s.d2+d.b*(mk.d1+mk.d2)));
+   const op=k?ds[k-1]:Math.max(1,pc*Math.exp(d.s*.25*nrm()));
+   if(!k)oo=op;ds.push(v);
+   hh=Math.max(hh,Math.max(op,v)*Math.exp(Math.abs(nrm())*d.s*.35*s.vm));ll=Math.min(ll,Math.min(op,v)/Math.exp(Math.abs(nrm())*d.s*.35*s.vm));
+  }
+  cl=ds[4];const rr=Math.abs(Math.log(cl/pc));
+  const age=i-s.lw;let vb=(1+i/52*.05)*Math.exp(.32*nrm())*(1+rr*9)*(boost[d.id]||boost[d.g]||1)*(age<3?3.5:1)*(s.kill?2.5:1);
+  const rnd=x=>x>=1000?Math.round(x/5)*5:Math.max(1,Math.round(x));
+  s.c.push({w:i,o:rnd(oo),h:rnd(hh),l:rnd(ll),c:rnd(cl),v:Math.round(s.bv*vb)});
+  s.pe=end;s.ath=Math.max(s.ath,cl);
+  // 미래 상장폐지 판정
+  if(!hist&&!s.kill&&age>156&&cl<s.ath*.1&&R()<.02){
+   s.kill=i+4;sim.pend.push({k:d.id,v:-1.7,n:4});
+   addNews({title:`${d.n} 감사의견 거절, 상장폐지 결정`,body:'회계법인이 감사의견을 거절했습니다. 4주간 정리매매 후 상장폐지됩니다.',kind:'kill',sid:d.id});out.warn.push(s);
+  }
+  if(s.kill&&i>=s.kill){s.dead=1;s.on=0;s.dw=i;out.dead.push(s);addNews({title:`${d.n} 상장폐지`,body:'오늘부로 거래가 정지되고 상장이 폐지되었습니다.',kind:'dead',sid:d.id})}
+ }
+ // 가상 미래: 신규 상장 예약
+ if(!hist){
+  if(!sim.ipoW)sim.ipoW=i+6+Math.floor(R()*10);
+  if(i>=sim.ipoW){
+   const k=sim.poolOrd[sim.pool%POOL.length],gen=Math.floor(sim.pool/POOL.length);sim.pool++;
+   const p=POOL[k];const id=p[0]+(gen?gen:'');
+   const d={id,n:p[1]+(gen?' '+(gen+1)+'호':''),g:p[2],lt:t1,xt:0,p:Math.round((5000+R()*45000)/100)*100,b:1.2+R()*.5,s:.028+R()*.02,ov:null,why:'',fut:1};
+   NAME[id]=d.n;const ns=mkStock(d);sim.st.push(ns);sim.pend.push({k:id,v:.15+R()*.35,n:3});
+   sim.ipoW=i+18+Math.floor(R()*40);
+  }
+ }
+ sim.pend=sim.pend.filter(p=>p.n>0);
+ sim.i++;return out;
+}
+function takePend(k){let s=0;for(const p of sim.pend)if(p.k===k&&p.n>0){s+=p.v/p.n;p.v-=p.v/p.n;p.n--}return s}
+function futureEvents(i,add){
+ const ids=new Set(sim.st.filter(s=>s.on).map(s=>s.d.id));
+ if(R()<.075){
+  let pool=TPL.filter(t=>!t.need||t.need.split(' ').some(x=>ids.has(x)));
+  if(pool.some(t=>t.big)&&R()>.3)pool=pool.filter(t=>!t.big);
+  let tw=pool.reduce((a,t)=>a+t.w,0),r=R()*tw,t=pool[0];for(const x of pool){r-=x.w;if(r<=0){t=x;break}}
+  const f=.7+R()*.6,n=t.n||1+Math.floor(R()*2);
+  if(t.m)sim.pend.push({k:'mkt',v:t.m*f,n});
+  const up=[],dn=[];
+  for(const[k,v]of Object.entries(t.e)){if(!ids.has(k))continue;sim.pend.push({k,v:v*f,n});(v>0?up:dn).push(k)}
+  add({title:t.t,body:t.b,big:t.big,up,dn,kind:'ev',fut:1});
+ }
+ // 개별 기업 뉴스
+ if(R()<.12){
+  const on=sim.st.filter(s=>s.on&&!s.kill);if(on.length){
+   const s=on[Math.floor(R()*on.length)],g=R()<.55,v=(g?1:-1)*(.06+R()*.16);
+   sim.pend.push({k:s.d.id,v,n:1});
+   const T=g?['어닝 서프라이즈','대규모 수주 공시','신제품 흥행','자사주 매입 발표','해외 기업 인수']:['어닝 쇼크','대규모 유상증자','핵심 임원 횡령 의혹','리콜 사태','신용등급 하향'];
+   add({title:`${s.d.n} ${T[Math.floor(R()*T.length)]}`,body:'',kind:'co',fut:1,up:g?[s.d.id]:[],dn:g?[]:[s.d.id]});
+  }
+ }
+}
+
+/* ---------- 게임 상태 ---------- */
+const FEE=.00015,TAX=.002,SEED_MONEY=1e7;
+const STARTS=[['85-01-07','1985년','3저 호황 직전'],['97-01-06','1997년','외환위기 직전'],['99-01-04','1999년','닷컴 버블 직전'],['07-01-08','2007년','금융위기 직전'],['19-06-03','2019년','팬데믹 직전'],['26-03-02','2026년 봄','가상 미래부터']];
+let G=null,queue=[],autoT=0,hover=null;
+function startGame(sIdx,seed){
+ seed=seed??Math.floor(Math.random()*2**31);
+ newSim(seed);const sw=weekOf(pd(STARTS[sIdx][0]));
+ while(sim.i<=sw)step();
+ G={v:1,seed,sIdx,sw,w:sim.i,cash:SEED_MONEY,hold:{},sel:'mkt',zoom:104,ma:{5:1,20:1,60:0},log:[]};
+ queue=[];render();save();
+}
+function restore(g){
+ G=g;newSim(g.seed);while(sim.i<g.w)step();render();
+}
+function save(){try{localStorage.setItem('jubong1',JSON.stringify(G))}catch(e){}}
+const stk=id=>sim.st.find(s=>s.d.id===id);
+const last=s=>s.c[s.c.length-1];
+const priceOf=id=>{const s=stk(id);return s&&s.on?last(s).c:0};
+function total(){let t=G.cash;for(const[id,h]of Object.entries(G.hold))t+=h.q*priceOf(id);return t}
+
+function advance(){
+ if(isModal())return;
+ const r=step();G.w=sim.i;
+ for(const s of r.dead){const h=G.hold[s.d.id];if(h){queue.push({kind:'dead',title:`${s.d.n} 상장폐지`,body:`보유하던 ${fmt(h.q)}주가 모두 휴지조각이 되었습니다. 투자원금 ${fmt(Math.round(h.q*h.avg))}원 손실.`});delete G.hold[s.d.id]}else toast(`${s.d.n} 상장폐지`)}
+ for(const s of r.warn)if(G.hold[s.d.id])queue.push({kind:'warn',title:`${s.d.n} 상장폐지 결정`,body:`보유 중인 종목입니다. ${s.d.why||'감사의견 거절'} — 정리매매 기간 안에 팔지 않으면 전액 손실됩니다.`});
+ for(const s of r.listed)toast(`신규 상장 · ${s.d.n} (공모가 ${fmt(s.d.p)}원)`);
+ for(const e of r.big)queue.push(e);
+ const sm=sim.news.filter(n=>n.w===sim.i-1&&!n.big&&n.kind==='ev');for(const n of sm)toast(n.title);
+ if(fri(sim.i-1)>HIST_END&&fri(sim.i-2)<=HIST_END)queue.push({kind:'info',title:'실제 역사가 끝났습니다',body:'여기서부터는 가상의 미래입니다. 주가와 사건, 신규 상장과 상장폐지는 모두 시뮬레이션이 만들어냅니다. 금리, 전쟁, 신기술, 거품과 붕괴가 무작위로 찾아옵니다.'});
+ render();save();showQueue();
+}
+
+/* ---------- 포맷 ---------- */
+const fmt=n=>Math.round(n).toLocaleString('ko-KR');
+const won=n=>{const a=Math.abs(n),s=n<0?'-':'';if(a>=1e12)return s+(a/1e12).toFixed(2)+'조';if(a>=1e8)return s+(a/1e8).toFixed(a>=1e10?0:2)+'억';if(a>=1e4)return s+fmt(a/1e4)+'만';return s+fmt(a)};
+const pct=x=>(x>=0?'+':'')+(x*100).toFixed(2)+'%';
+const cls=x=>x>0?'up':x<0?'dn':'';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dstr=i=>{const d=new Date(fri(i));return`${d.getUTCFullYear()}년 ${d.getUTCMonth()+1}월 ${Math.ceil(d.getUTCDate()/7)}주`};
+const dshort=i=>{const d=new Date(fri(i));return`${d.getUTCFullYear()}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${String(d.getUTCDate()).padStart(2,'0')}`};
+const eraOf=i=>{const t=fri(i);if(t>HIST_END){return['강세장','보합장','약세장'][sim.mk.rg]+' · 가상 미래'}let e=ERA[0][1];for(const[a,b]of ERA)if(a<=t)e=b;return e};
+const chg=c=>c.length>1?c[c.length-1].c/c[c.length-2].c-1:0;
+
+/* ---------- 렌더 ---------- */
+function render(){
+ const cw=sim.i-1;
+ $('#date').textContent=dstr(cw);
+ const era=$('#era');era.textContent=eraOf(cw);era.classList.toggle('fut',fri(cw)>HIST_END);
+ const mc=sim.mk.c,mx=chg(mc);
+ $('#kIdx').innerHTML=`${last({c:mc}).c.toFixed(2)} <small class="${cls(mx)}">${pct(mx)}</small>`;
+ const tot=total(),ret=tot/SEED_MONEY-1;
+ $('#kTot').textContent=won(tot)+'원';$('#kRet').textContent=pct(ret);$('#kRet').className=cls(ret);
+ $('#kCash').textContent=won(G.cash)+'원';
+ // list
+ const live=sim.st.filter(s=>s.on),dead=sim.st.filter(s=>s.dead).sort((a,b)=>b.dw-a.dw);
+ const row=(id,nm,p,c,sub,tags,dd)=>`<button class="row${G.sel===id?' on':''}${dd?' dead':''}" data-id="${id}"><span class="nm">${esc(nm)}${tags}</span><span class="pr ${cls(c)}">${p}</span><span class="sub">${sub}</span><span class="ch ${cls(c)}">${dd?'':pct(c)}</span></button>`;
+ let h=row('mkt','종합지수',last({c:mc}).c.toFixed(2),mx,'지수','',0);
+ h+=live.map(s=>{const c=chg(s.c),tg=(cw-s.lw<8?'<span class="tag new">NEW</span>':'')+(s.kill?'<span class="tag kill">정리매매</span>':'')+(G.hold[s.d.id]?'<span class="tag own">보유</span>':'');
+  return row(s.d.id,s.d.n,fmt(last(s).c),c,'거래량 '+won(last(s).v),tg,0)}).join('');
+ if(dead.length)h+=`<h3>상장폐지</h3>`+dead.map(s=>row(s.d.id,s.d.n,'—',0,dshort(s.dw)+' 폐지','',1)).join('');
+ $('#rows').innerHTML=h;
+ // chart head
+ const S_=G.sel==='mkt'?null:stk(G.sel);
+ if(G.sel!=='mkt'&&!S_)G.sel='mkt';
+ const data=S_?S_.c:mc,lc=data[data.length-1],c=chg(data);
+ $('#cname').textContent=S_?S_.d.n:'종합지수';
+ $('#cprice').textContent=S_?(S_.dead?'상장폐지':fmt(lc.c)+'원'):lc.c.toFixed(2);
+ $('#cprice').className=S_&&S_.dead?'mu':cls(c);
+ $('#cchg').textContent=S_&&S_.dead?'':pct(c);$('#cchg').className=cls(c);
+ $('#csec').textContent=S_?(`상장 ${dshort(S_.lw)}`+(S_.kill&&!S_.dead?' · 상장폐지 예정':'')):'전 종목 시가총액 가중 (근사)';
+ $$('#zoom button').forEach(b=>b.classList.toggle('on',+b.dataset.z===G.zoom));
+ $$('.ma button').forEach(b=>b.setAttribute('aria-pressed',!!G.ma[b.dataset.m]));
+ renderOrder();renderHold();renderNews();draw();
+}
+function renderOrder(){
+ const s=G.sel==='mkt'?null:stk(G.sel),ok=s&&s.on;
+ $('#oTitle').textContent=s?`주문 · ${s.d.n}`:'주문 — 종목을 고르세요';
+ const p=ok?last(s).c:0,h=s?G.hold[s.d.id]:null;
+ $('#oPrice').textContent=ok?fmt(p)+'원':'—';
+ $('#oHold').textContent=h?`${fmt(h.q)}주 · 평균 ${fmt(h.avg)}원`:'0주';
+ if(h&&ok){const pl=(p-h.avg)*h.q;$('#oPnl').innerHTML=`<span class="${cls(pl)}">${won(pl)}원 (${pct(p/h.avg-1)})</span>`}else $('#oPnl').textContent='—';
+ $('#buy').disabled=!ok;$('#sell').disabled=!(ok&&h);
+ est();
+}
+function est(){
+ const s=G.sel==='mkt'?null:stk(G.sel),q=Math.floor(+$('#qty').value||0);
+ if(!s||!s.on||!q){$('#est').textContent=s&&s.on?`최대 매수 ${fmt(maxBuy(s))}주`:'';return}
+ const p=last(s).c;$('#est').textContent=`${fmt(q)}주 × ${fmt(p)}원 = ${won(q*p)}원 · 최대 매수 ${fmt(maxBuy(s))}주`;
+}
+const maxBuy=s=>Math.floor(G.cash/(last(s).c*(1+FEE)));
+function renderHold(){
+ const e=Object.entries(G.hold);
+ if(!e.length){$('#hold').innerHTML='<div class="empty">아직 보유 종목이 없습니다. 왼쪽 목록에서 종목을 고르고 매수해 보세요.</div>';return}
+ $('#hold').innerHTML=e.map(([id,h])=>{const p=priceOf(id),r=p/h.avg-1;return`<button class="hrow" data-id="${id}"><span>${esc(NAME[id])}<br><small>${fmt(h.q)}주 · 평균 ${fmt(h.avg)}</small></span><span class="r">${won(p*h.q)}원<br><small class="${cls(r)}">${pct(r)}</small></span></button>`}).join('');
+}
+function renderNews(){
+ const n=sim.news.slice(-40).reverse();
+ $('#news').innerHTML=n.map((x,k)=>`<div class="nw${x.big?' big':''}"><time>${dshort(x.w)}${x.fut?' · 가상':''}</time>${x.body&&x.kind==='ev'?`<button data-n="${sim.news.length-1-k}"><b>${esc(x.title)}</b></button>`:`<b>${esc(x.title)}</b>`}</div>`).join('')||'<div class="empty">아직 뉴스가 없습니다.</div>';
+}
+
+/* ---------- 차트 ---------- */
+const cv=$('#cv'),probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+function sma(arr,n){const o=new Array(arr.length).fill(null);let s=0;for(let i=0;i<arr.length;i++){s+=arr[i];if(i>=n)s-=arr[i-n];if(i>=n-1)o[i]=s/n}return o}
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const dpr=devicePixelRatio||1;
+ cv.width=w*dpr;cv.height=h*dpr;const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+ const V=k=>{probe.style.color=`var(${k})`;return getComputedStyle(probe).color};
+ const UP=V('--up'),DN=V('--dn'),LN=V('--ln'),MU=V('--mu'),INK=V('--ink');
+ const isM=G.sel==='mkt',S_=isM?null:stk(G.sel),all=isM?sim.mk.c:S_.c;
+ const n=G.zoom?Math.min(G.zoom,all.length):all.length,off=all.length-n,vis=all.slice(off);
+ const cl=all.map(c=>c.c),mas={};for(const k of[5,20,60])if(G.ma[k])mas[k]=sma(cl,k).slice(off);
+ const PR=72,PB=22,PT=10,vh=(h-PT-PB)*.2,ph=h-PT-PB-vh-8,pw=w-PR;
+ let lo=Infinity,hi=-Infinity;for(const c of vis){lo=Math.min(lo,c.l);hi=Math.max(hi,c.h)}
+ for(const k in mas)for(const v of mas[k])if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ const hold=S_&&G.hold[S_.d.id];if(hold&&S_.on){lo=Math.min(lo,hold.avg);hi=Math.max(hi,hold.avg)}
+ const pad=(hi-lo)*.06||hi*.05;lo-=pad;hi+=pad;
+ const Y=v=>PT+ph*(1-(v-lo)/(hi-lo)),cw=pw/n,X=k=>k*cw+cw/2;
+ // grid
+ x.font='11px "IBM Plex Sans KR",sans-serif';x.textBaseline='middle';x.strokeStyle=LN;x.fillStyle=MU;x.lineWidth=1;
+ const step=niceStep((hi-lo)/5);for(let v=Math.ceil(lo/step)*step;v<hi;v+=step){const y=Math.round(Y(v))+.5;x.beginPath();x.moveTo(0,y);x.lineTo(pw,y);x.stroke();x.fillText(isM?v.toFixed(0):fmt(v),pw+6,y)}
+ // time labels
+ x.textBaseline='alphabetic';let lastX=-99;
+ for(let k=0;k<n;k++){const d=new Date(fri(vis[k].w)),pd_=k?new Date(fri(vis[k-1].w)):null;
+  const ny=!pd_||d.getUTCFullYear()!==pd_.getUTCFullYear(),nm=!pd_||d.getUTCMonth()!==pd_.getUTCMonth();
+  const lab=n<=60?(nm?(ny?d.getUTCFullYear()+'.':'')+(d.getUTCMonth()+1)+'월':null):(ny?String(d.getUTCFullYear()):null);
+  if(lab&&X(k)-lastX>(n<=60?44:40)){const xx=Math.round(X(k))+.5;x.strokeStyle=LN;x.beginPath();x.moveTo(xx,PT);x.lineTo(xx,h-PB);x.stroke();x.fillStyle=MU;x.fillText(lab,xx+3,h-6);lastX=X(k)}}
+ // event flags
+ const bigW=new Map();for(const e of sim.news)if(e.big)bigW.set(e.w,e);
+ for(let k=0;k<n;k++){const e=bigW.get(vis[k].w);if(!e)continue;const xx=X(k);x.fillStyle=UP;x.globalAlpha=.12;x.fillRect(xx-Math.max(cw/2,1.5),PT,Math.max(cw,3),ph);x.globalAlpha=1;x.beginPath();x.moveTo(xx-4,PT);x.lineTo(xx+4,PT);x.lineTo(xx,PT+7);x.fill()}
+ // volume
+ let vmax=0;for(const c of vis)vmax=Math.max(vmax,c.v);const vb=h-PB;
+ const bw=Math.max(1,cw*.72);
+ for(let k=0;k<n;k++){const c=vis[k],up=c.c>=c.o;x.fillStyle=up?UP:DN;x.globalAlpha=.55;const vhh=c.v/vmax*vh;x.fillRect(X(k)-bw/2,vb-vhh,bw,vhh)}x.globalAlpha=1;
+ // candles
+ for(let k=0;k<n;k++){const c=vis[k],up=c.c>=c.o,col=up?UP:DN;x.strokeStyle=col;x.fillStyle=col;const xx=Math.round(X(k))+.5;
+  x.beginPath();x.moveTo(xx,Y(c.h));x.lineTo(xx,Y(c.l));x.stroke();
+  if(cw>=2.5){const y1=Y(Math.max(c.o,c.c)),y2=Y(Math.min(c.o,c.c));x.fillRect(X(k)-bw/2,y1,bw,Math.max(1,y2-y1))}}
+ // MA
+ const MC={5:V('--m5'),20:V('--m20'),60:V('--m60')};x.lineWidth=1.6;
+ for(const k in mas){x.strokeStyle=MC[k];x.beginPath();let st=0;mas[k].forEach((v,j)=>{if(v==null)return;st?x.lineTo(X(j),Y(v)):x.moveTo(X(j),Y(v));st=1});x.stroke()}
+ // avg price
+ if(hold&&S_.on){const y=Math.round(Y(hold.avg))+.5;x.setLineDash([5,4]);x.strokeStyle=INK;x.lineWidth=1;x.beginPath();x.moveTo(0,y);x.lineTo(pw,y);x.stroke();x.setLineDash([]);tag(x,pw,y,'평균 '+fmt(hold.avg),INK,V('--pn'))}
+ // last price tag
+ const lc=vis[n-1];tag(x,pw,Y(lc.c),isM?lc.c.toFixed(2):fmt(lc.c),lc.c>=lc.o?UP:DN,'#fff');
+ // hover
+ let k=n-1;if(hover&&hover.x<pw){k=Math.max(0,Math.min(n-1,Math.floor(hover.x/cw)));x.strokeStyle=MU;x.setLineDash([3,3]);x.lineWidth=1;const xx=Math.round(X(k))+.5;x.beginPath();x.moveTo(xx,PT);x.lineTo(xx,h-PB);x.stroke();
+  if(hover.y>PT&&hover.y<PT+ph){x.beginPath();x.moveTo(0,hover.y+.5);x.lineTo(pw,hover.y+.5);x.stroke();const v=lo+(1-(hover.y-PT)/ph)*(hi-lo);x.setLineDash([]);tag(x,pw,hover.y,isM?v.toFixed(2):fmt(v),MU,'#fff')}x.setLineDash([])}
+ const c=vis[k],pc=all[off+k-1],r=pc?c.c/pc.c-1:0,F=isM?v=>v.toFixed(2):fmt;
+ const e=bigW.get(c.w);
+ $('#legend').innerHTML=`<span>${dshort(c.w)}</span><span>시 <b>${F(c.o)}</b></span><span>고 <b>${F(c.h)}</b></span><span>저 <b>${F(c.l)}</b></span><span>종 <b class="${cls(r)}">${F(c.c)} (${pct(r)})</b></span><span>거래량 <b>${won(c.v)}</b></span>`+Object.keys(mas).map(m=>mas[m][k]!=null?`<span style="color:${MC[m]}">MA${m} ${F(mas[m][k])}</span>`:'').join('')+(e?`<span class="up">⚑ ${esc(e.title)}</span>`:'');
+}
+function tag(x,pw,y,t,bg,fg){x.font='500 11px "IBM Plex Sans KR",sans-serif';x.fillStyle=bg;x.fillRect(pw+1,y-9,70,18);x.fillStyle=fg;x.textBaseline='middle';x.fillText(t,pw+5,y+.5)}
+function niceStep(r){const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3?2:m<7?5:10)*p}
+cv.addEventListener('pointermove',e=>{const b=cv.getBoundingClientRect();hover={x:e.clientX-b.left,y:e.clientY-b.top};draw()});
+cv.addEventListener('pointerleave',()=>{hover=null;draw()});
+const ro=new ResizeObserver(()=>draw());ro.observe(cv);
+
+/* ---------- 모달·토스트 ---------- */
+const dN=$('#dNews'),dS=$('#dStart');
+const isModal=()=>dN.open||dS.open;
+function showQueue(){
+ if(dN.open||!queue.length)return;const e=queue.shift();
+ stopAuto();
+ const band=$('#nBand');band.className='bk'+(e.kind==='info'?' info':'');
+ $('#nKind').textContent=e.kind==='info'?'안내':e.kind==='dead'||e.kind==='warn'?'보유 종목 경고':e.fut?'속보 · 가상 시나리오':'속보';
+ $('#nTime').textContent=e.w!=null?dstr(e.w):dstr(sim.i-1);
+ $('#nTitle').textContent=e.title;$('#nBody').textContent=e.body||'';
+ const chip=(a,c,ar)=>a.map(id=>`<span class="chip ${c}">${esc(NAME[id]||id)} ${ar}</span>`).join('');
+ $('#nChips').innerHTML=chip(e.up||[],'up','▲')+chip(e.dn||[],'dn','▼');
+ dN.showModal();$('#nOk').focus();
+}
+$('#nOk').onclick=()=>{dN.close()};
+dN.addEventListener('close',()=>{if(queue.length)setTimeout(showQueue,60);else resumeAuto()});
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#toasts').append(d);setTimeout(()=>d.remove(),3200);const all=$$('#toasts .toast');if(all.length>3)all[0].remove()}
+
+/* ---------- 자동 진행 ---------- */
+let autoSpd=0,pausedSpd=0;
+function setAuto(v){autoSpd=v;clearInterval(autoT);if(v)autoT=setInterval(advance,1000/v);$$('#auto button').forEach(b=>b.classList.toggle('on',+b.dataset.a===v))}
+function stopAuto(){if(autoSpd){pausedSpd=autoSpd;setAuto(0)}}
+function resumeAuto(){if(pausedSpd){const v=pausedSpd;pausedSpd=0;setAuto(v)}}
+
+/* ---------- 이벤트 ---------- */
+$('#next').onclick=advance;
+$('#auto').onclick=e=>{const b=e.target.closest('button');if(b){pausedSpd=0;setAuto(+b.dataset.a)}};
+$('#zoom').onclick=e=>{const b=e.target.closest('button');if(b){G.zoom=+b.dataset.z;render();save()}};
+$$('.ma button').forEach(b=>b.onclick=()=>{G.ma[b.dataset.m]=G.ma[b.dataset.m]?0:1;render();save()});
+const pick=e=>{const b=e.target.closest('[data-id]');if(b){G.sel=b.dataset.id;$('#qty').value='';render();save()}};
+$('#rows').onclick=pick;$('#hold').onclick=pick;
+$('#news').onclick=e=>{const b=e.target.closest('[data-n]');if(b){queue.push({...sim.news[+b.dataset.n]});showQueue()}};
+$('#qty').oninput=est;
+$$('.pct button').forEach(b=>b.onclick=()=>{const s=stk(G.sel);if(!s||!s.on)return;const f=+b.dataset.p,h=G.hold[s.d.id];
+ let q=Math.floor(maxBuy(s)*f);if(!q&&h)q=Math.floor(h.q*f);$('#qty').value=q||'';est()});
+function trade(side){
+ const s=stk(G.sel);if(!s||!s.on)return;const p=last(s).c;let q=Math.floor(+$('#qty').value||0);const id=s.d.id,h=G.hold[id];
+ if(side==='sell'&&h&&!q)q=h.q;
+ if(q<=0){toast('수량을 입력하세요');return}
+ if(side==='buy'){const cost=q*p*(1+FEE);if(cost>G.cash){toast('예수금이 부족합니다');return}
+  G.cash-=cost;const o=G.hold[id]||{q:0,avg:0};o.avg=(o.avg*o.q+p*q)/(o.q+q);o.q+=q;G.hold[id]=o;toast(`${s.d.n} ${fmt(q)}주 매수 · ${fmt(p)}원`)}
+ else{if(!h){toast('보유 수량이 없습니다');return}q=Math.min(q,h.q);const get=q*p*(1-FEE-TAX);G.cash+=get;const pl=(p-h.avg)*q;h.q-=q;if(!h.q)delete G.hold[id];toast(`${s.d.n} ${fmt(q)}주 매도 · 손익 ${won(pl)}원`)}
+ G.log.push([sim.i-1,id,side,q,p]);if(G.log.length>500)G.log.shift();
+ $('#qty').value='';render();save();
+}
+$('#buy').onclick=()=>trade('buy');$('#sell').onclick=()=>trade('sell');
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT')return;
+ if(e.code==='Space'||e.code==='ArrowRight'){if(isModal())return;e.preventDefault();advance()}
+});
+// 시작 화면
+let sPick=0;
+$('#starts').innerHTML=STARTS.map((s,k)=>`<button data-k="${k}"><b>${s[1]}</b><span>${s[2]}</span></button>`).join('');
+const markStart=()=>$$('#starts button').forEach(b=>b.classList.toggle('on',+b.dataset.k===sPick));markStart();
+$('#starts').onclick=e=>{const b=e.target.closest('button');if(b){sPick=+b.dataset.k;markStart()}};
+$('#sGo').onclick=()=>{dS.close();startGame(sPick);queue.push({kind:'info',title:`${STARTS[sPick][1]}, 투자를 시작합니다`,body:'시드머니 1,000만 원이 입금되었습니다. 왼쪽에서 종목을 골라 매수하고 “다음 주”를 눌러 시간을 흘려보내세요. 빨간 깃발은 세계적 사건이 터진 주입니다. 5주선(노랑)과 20주선(보라)의 교차, 거래량 급증을 눈여겨보세요.'});showQueue()};
+$('#newgame').onclick=()=>{stopAuto();pausedSpd=0;dS.showModal()};
+dS.addEventListener('cancel',e=>{if(!G)e.preventDefault()});
+
+/* ---------- 부팅 ---------- */
+function boot(data){
+ let g=data&&data.g;
+ if(!g){try{g=JSON.parse(localStorage.getItem('jubong1')||'null')}catch(e){}}
+ if(g&&g.v===1&&g.seed!=null){try{restore(g);return}catch(e){console.error(e)}}
+ startGame(0,12345);dS.showModal();
+}
+window.claude?.hot?.snapshot?.(()=>({g:G}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
