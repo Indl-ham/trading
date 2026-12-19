@@ -156,6 +156,7 @@ dialog::backdrop{background:rgba(5,8,12,.6)}
       <button id="next">다음 주 ▶<kbd>Space</kbd></button>
       <span class="lbl">자동</span>
       <div class="seg" id="auto"><button data-a="0" class="on">정지</button><button data-a="1">1×</button><button data-a="3">3×</button><button data-a="8">8×</button></div>
+      <span id="sv" class="lbl"></span>
       <button id="newgame">새 게임</button>
     </div>
   </section>
@@ -495,17 +496,37 @@ function futureEvents(i,add){
 const FEE=.00015,TAX=.002,SEED_MONEY=1e7;
 const STARTS=[['85-01-07','1985년','3저 호황 직전'],['97-01-06','1997년','외환위기 직전'],['99-01-04','1999년','닷컴 버블 직전'],['07-01-08','2007년','금융위기 직전'],['19-06-03','2019년','팬데믹 직전'],['26-03-02','2026년 봄','가상 미래부터']];
 let G=null,queue=[],autoT=0,hover=null;
-function startGame(sIdx,seed){
+function startGame(sIdx,seed,demo){
  seed=seed??Math.floor(Math.random()*2**31);
  newSim(seed);const sw=weekOf(pd(STARTS[sIdx][0]));
  while(sim.i<=sw)step();
  G={v:1,seed,sIdx,sw,w:sim.i,cash:SEED_MONEY,hold:{},sel:'mkt',zoom:104,ma:{5:1,20:1,60:0},log:[]};
- queue=[];render();save();
+ queue=[];render();if(!demo)save();
 }
 function restore(g){
  G=g;newSim(g.seed);while(sim.i<g.w)step();render();
 }
-function save(){try{localStorage.setItem('jubong1',JSON.stringify(G))}catch(e){}}
+function save(){G.ts=Date.now();let ok=0;try{localStorage.setItem('jubong1',JSON.stringify(G));ok=1}catch(e){}cloudSave();if(!cloud)svMsg(ok?'이 기기에 저장됨':'저장 안 됨')}
+/* 계정 저장: 다른 기기·새로고침에도 이어하기 */
+let cloud=null,cPath='',cT=0,cBusy=0,cDirty=0;
+const svMsg=t=>{const e=$('#sv');if(e)e.textContent=t};
+function cloudSave(){if(!cloud)return;cDirty=1;clearTimeout(cT);cT=setTimeout(flush,1200)}
+async function flush(){if(!cloud||cBusy||!cDirty)return;cBusy=1;cDirty=0;svMsg('저장 중…');
+ try{await cloud.doc(cPath).set({g:JSON.stringify(G),ts:G.ts});svMsg('계정에 저장됨')}catch(e){console.warn(e);svMsg('계정 저장 실패 · 이 기기에만 저장')}
+ cBusy=0;if(cDirty)flush()}
+addEventListener('pagehide',()=>{clearTimeout(cT);flush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(cT);flush()}});
+async function cloudInit(){
+ const c=window.claude;if(!c||!c.use)return;
+ try{
+  const[db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
+  const id=await user.id();if(!id)return;cPath='data/users/'+id+'/game';
+  const snap=await db.doc(cPath).get();
+  if(snap.exists){const d=snap.data();let g=null;try{g=JSON.parse(d.g)}catch(e){}
+   if(g&&g.v===1&&g.seed!=null&&(d.ts||0)>((G&&G.ts)||0)){stopAuto();pausedSpd=0;queue=[];if(dS.open)dS.close();if(dN.open)dN.close();restore(g);try{localStorage.setItem('jubong1',JSON.stringify(G))}catch(e){}cloud=db;svMsg('계정에서 불러옴');return}}
+  cloud=db;if(G&&G.ts){cDirty=1;flush()}else svMsg('계정 저장 준비됨');
+ }catch(e){console.warn(e)}
+}
 const stk=id=>sim.st.find(s=>s.d.id===id);
 const last=s=>s.c[s.c.length-1];
 const priceOf=id=>{const s=stk(id);return s&&s.on?last(s).c:0};
@@ -712,10 +733,10 @@ function boot(data){
  let g=data&&data.g;
  if(!g){try{g=JSON.parse(localStorage.getItem('jubong1')||'null')}catch(e){}}
  if(g&&g.v===1&&g.seed!=null){try{restore(g);return}catch(e){console.error(e)}}
- startGame(0,12345);dS.showModal();
+ startGame(0,12345,1);G.ts=0;dS.showModal();
 }
 window.claude?.hot?.snapshot?.(()=>({g:G}));
-window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+window.claude?.hot?.ready?window.claude.hot.ready(d=>{boot(d);cloudInit()}):(boot(window.claude?.hot?.data??{}),cloudInit());
 }
 </script>
 </body>
