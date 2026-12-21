@@ -81,7 +81,8 @@ main{display:grid;grid-template-columns:250px minmax(0,1fr) 310px;gap:10px;paddi
 .kv{display:flex;justify-content:space-between;font-size:14px}
 .kv span:first-child{color:var(--mu)}
 .qty{display:flex;gap:6px}
-.qty input{flex:1;height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--pn2);padding:0 10px;font-size:16px;text-align:right}
+.qty button{width:48px;min-height:44px;padding:0;font-size:22px;line-height:1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.qty input{flex:1;width:0;height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--pn2);padding:0 10px;font-size:16px;text-align:right}
 .pct{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .pct button{min-height:36px;font-size:13px;padding:0}
 .bs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -172,7 +173,7 @@ dialog::backdrop{background:rgba(5,8,12,.6)}
         <div class="kv"><span>현재가</span><span id="oPrice">—</span></div>
         <div class="kv"><span>보유</span><span id="oHold">—</span></div>
         <div class="kv"><span>평가손익</span><span id="oPnl">—</span></div>
-        <div class="qty"><input id="qty" type="number" min="0" step="1" inputmode="numeric" aria-label="주문 수량" placeholder="수량"></div>
+        <div class="qty"><button id="qm" aria-label="수량 줄이기">−</button><input id="qty" type="number" min="0" step="1" inputmode="numeric" aria-label="주문 수량" placeholder="수량"><button id="qp" aria-label="수량 늘리기">+</button></div>
         <div class="pct"><button data-p=".1">10%</button><button data-p=".25">25%</button><button data-p=".5">50%</button><button data-p="1">최대</button></div>
         <div id="est"></div>
         <div class="bs"><button id="buy">매수</button><button id="sell">매도</button></div>
@@ -737,8 +738,20 @@ const pick=e=>{const b=e.target.closest('[data-id]');if(b){G.sel=b.dataset.id;vi
 $('#rows').onclick=pick;$('#hold').onclick=pick;
 $('#news').onclick=e=>{const b=e.target.closest('[data-n]');if(b){queue.push({...sim.news[+b.dataset.n]});showQueue()}};
 $('#qty').oninput=est;
+/* 비율 버튼: 보기 좋은 수로 반올림하되 예수금은 넘지 않게 (최대는 딱 최대 수량) */
+function niceQty(t,cap){if(cap<1)return 0;if(t>=cap)return cap;if(t<1)return 1;
+ const u=t<20?1:10**Math.max(0,Math.floor(Math.log10(t))-1)*(t<100?5:1);
+ let q=Math.round(t/u)*u;if(q>cap)q=Math.floor(cap/u)*u;return Math.max(1,Math.min(cap,q||Math.floor(t)))}
 $$('.pct button').forEach(b=>b.onclick=()=>{const s=stk(G.sel);if(!s||!s.on)return;const f=+b.dataset.p,h=G.hold[s.d.id];
- let q=Math.floor(maxBuy(s)*f);if(!q&&h)q=Math.floor(h.q*f);$('#qty').value=q||'';est()});
+ const mb=maxBuy(s);let q=f>=1?mb:niceQty(mb*f,mb);if(!mb&&h)q=f>=1?h.q:niceQty(h.q*f,h.q);$('#qty').value=q||'';est()});
+/* −/+ 버튼: 누르고 있으면 빨라짐. 상한은 최대 매수량과 보유량 중 큰 값 */
+function bump(dir,k){const s=stk(G.sel);if(!s||!s.on)return;const h=G.hold[s.d.id],cap=Math.max(maxBuy(s),h?h.q:0);
+ const st=k>30?100:k>12?10:1;let q=Math.floor(+$('#qty').value||0)+dir*st;q=Math.max(0,Math.min(cap,q));$('#qty').value=q||'';est()}
+for(const[id,dir]of[['#qm',-1],['#qp',1]]){const b=$(id);let t=0,k=0;
+ const stop=()=>{clearTimeout(t);t=0};
+ b.addEventListener('pointerdown',e=>{e.preventDefault();k=0;bump(dir,k);const rep=()=>{k++;bump(dir,k);t=setTimeout(rep,k>12?50:90)};t=setTimeout(rep,400)});
+ for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,stop);
+ b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();bump(dir,0)}});}
 function trade(side){
  const s=stk(G.sel);if(!s||!s.on)return;const p=last(s).c;let q=Math.floor(+$('#qty').value||0);const id=s.d.id,h=G.hold[id];
  if(side==='sell'&&h&&!q)q=h.q;
