@@ -66,6 +66,12 @@ main{display:grid;grid-template-columns:250px minmax(0,1fr) 310px;gap:10px;paddi
 #cvwrap{position:relative;height:min(58vh,560px);min-height:320px}
 #cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #cv.drag{cursor:grabbing}
+#tip{position:absolute;top:8px;left:0;z-index:2;pointer-events:none;background:var(--pn);border:1px solid var(--ln);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:9px 11px;font-size:13px;line-height:1.5;min-width:180px;max-width:240px}
+#tip[hidden]{display:none}
+#tip .tp{font-weight:700;margin-bottom:4px;font-size:13px}
+#tip dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:0 12px}
+#tip dt{color:var(--mu)}#tip dd{margin:0;text-align:right;font-weight:500}
+#tip .ev{margin-top:6px;padding-top:6px;border-top:1px solid var(--ln);color:var(--up);font-weight:500}
 #latest{position:absolute;right:80px;bottom:34px;min-height:36px;font-size:13px;font-weight:500;background:var(--pn);box-shadow:0 2px 10px rgba(0,0,0,.18)}
 #latest[hidden]{display:none}
 #hint{font-size:12px;color:var(--mu);margin-top:4px}
@@ -161,7 +167,7 @@ dialog::backdrop{background:rgba(5,8,12,.6)}
         </div>
       </div>
       <div id="legend"></div>
-      <div id="cvwrap"><canvas id="cv" aria-label="주가 차트"></canvas><button id="latest" hidden>최신 ▶</button></div>
+      <div id="cvwrap"><canvas id="cv" aria-label="주가 차트"></canvas><button id="latest" hidden>최신 ▶</button><div id="tip" hidden></div></div>
       <div id="hint">끌어서 과거 보기 · 두 손가락(휠)으로 확대·축소 · 길게 누르면 십자선 · 두 번 탭하면 최신으로</div>
     </div>
     <div id="ctrl" class="card">
@@ -692,6 +698,22 @@ function draw(){
   if(hover.y>PT&&hover.y<PT+ph){x.beginPath();x.moveTo(0,hover.y+.5);x.lineTo(pw,hover.y+.5);x.stroke();const v=lo+(1-(hover.y-PT)/ph)*(hi-lo);x.setLineDash([]);tag(x,pw,hover.y,isM?v.toFixed(2):fmt(v),MU,'#fff')}x.setLineDash([])}
  const c=vis[k],pc=all[off+k-1],r=pc?c.c/pc.c-1:0,F=isM?v=>v.toFixed(2):fmt;
  const e=bigW.get(c.w);
+ /* 봉 정보 상자: 마우스를 올리거나 길게 누를 때 */
+ const tip=$('#tip');
+ if(hover&&hover.x<pw){
+  const mon=new Date(fri(c.w)-4*DAY),fr=new Date(fri(c.w)),md=d=>`${d.getUTCMonth()+1}.${String(d.getUTCDate()).padStart(2,'0')}`;
+  const amp=(c.h-c.l)/(pc?pc.c:c.o),row=(a,b,k)=>`<dt>${a}</dt><dd${k?` class="${k}"`:''}>${b}</dd>`;
+  tip.innerHTML=`<div class="tp">${mon.getUTCFullYear()}.${md(mon)} ~ ${md(fr)} (1주)</div><dl>`+
+   row('시가',F(c.o),cls(pc?c.o-pc.c:0))+row('고가',F(c.h),cls(pc?c.h-pc.c:0))+row('저가',F(c.l),cls(pc?c.l-pc.c:0))+
+   row('종가',F(c.c),cls(r))+row('전주 대비',pc?`${r>=0?'▲':'▼'} ${F(Math.abs(c.c-pc.c))} (${pct(r)})`:'—',cls(r))+
+   row('변동폭',`${(amp*100).toFixed(2)}%`)+row('거래량',isM?won(c.v):fmt(c.v)+'주')+(isM?'':row('거래대금',won(c.v*c.c)+'원'))+
+   Object.keys(mas).map(m=>mas[m][k]!=null?row(`<span style="color:${MC[m]}">${m}주선</span>`,F(mas[m][k])):'').join('')+
+   `</dl>`+(e?`<div class="ev">⚑ ${esc(e.title)}</div>`:'');
+  tip.hidden=false;const tw=tip.offsetWidth,th=tip.offsetHeight,cx=X(k);
+  let lx=cx+14;if(lx+tw>pw)lx=cx-14-tw;if(lx<4)lx=4;
+  let ty=Math.max(4,Math.min(h-PB-th-4,hover.y-th/2));
+  tip.style.left=lx+'px';tip.style.top=ty+'px';
+ }else tip.hidden=true;
  $('#legend').innerHTML=`<span>${dshort(c.w)}</span><span>시 <b>${F(c.o)}</b></span><span>고 <b>${F(c.h)}</b></span><span>저 <b>${F(c.l)}</b></span><span>종 <b class="${cls(r)}">${F(c.c)} (${pct(r)})</b></span><span>거래량 <b>${won(c.v)}</b></span>`+Object.keys(mas).map(m=>mas[m][k]!=null?`<span style="color:${MC[m]}">MA${m} ${F(mas[m][k])}</span>`:'').join('')+(e?`<span class="up">⚑ ${esc(e.title)}</span>`:'');
 }
 function tag(x,pw,y,t,bg,fg){x.font='500 11px "IBM Plex Sans KR",sans-serif';x.fillStyle=bg;x.fillRect(pw+1,y-9,70,18);x.fillStyle=fg;x.textBaseline='middle';x.fillText(t,pw+5,y+.5)}
