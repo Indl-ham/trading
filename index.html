@@ -96,6 +96,9 @@ main{display:grid;grid-template-columns:250px minmax(0,1fr) 310px;gap:10px;paddi
 .hrow small{color:var(--mu);font-size:12px}
 .empty{padding:10px 12px 14px;color:var(--mu);font-size:13px}
 #news{max-height:320px;overflow:auto;padding-bottom:6px}
+#news.fold{max-height:none;overflow:visible}
+.nhead{display:flex;align-items:center;justify-content:space-between;padding-right:8px}
+#nToggle{min-height:36px;font-size:13px;padding:0 10px;margin-top:4px}
 .nw{padding:7px 12px;border-top:1px solid var(--ln);font-size:13px;line-height:1.4}
 .nw time{color:var(--mu);font-size:12px;display:block}
 .nw.big b{color:var(--up)}
@@ -180,7 +183,7 @@ dialog::backdrop{background:rgba(5,8,12,.6)}
       </div>
     </div>
     <div class="card"><h3>보유 종목</h3><div id="hold"></div></div>
-    <div class="card"><h3>뉴스</h3><div id="news"></div></div>
+    <div class="card"><div class="nhead"><h3>뉴스</h3><button id="nToggle" aria-controls="news" aria-expanded="false">펼치기 ▾</button></div><div id="news"></div></div>
   </div>
 </main>
 <div id="toasts"></div>
@@ -614,7 +617,8 @@ function renderHold(){
  $('#hold').innerHTML=e.map(([id,h])=>{const p=priceOf(id),r=p/h.avg-1;return`<button class="hrow" data-id="${id}"><span>${esc(NAME[id])}<br><small>${fmt(h.q)}주 · 평균 ${fmt(h.avg)}</small></span><span class="r">${won(p*h.q)}원<br><small class="${cls(r)}">${pct(r)}</small></span></button>`}).join('');
 }
 function renderNews(){
- const n=sim.news.slice(-40).reverse();
+ const open=!!G.newsOpen,n=sim.news.slice(open?-40:-3).reverse();
+ const tg=$('#nToggle');tg.textContent=open?'접기 ▴':'펼치기 ▾';tg.setAttribute('aria-expanded',open);tg.hidden=sim.news.length<=3;$('#news').classList.toggle('fold',!open);
  $('#news').innerHTML=n.map((x,k)=>`<div class="nw${x.big?' big':''}"><time>${dshort(x.w)}${x.fut?' · 가상':''}</time>${x.body&&x.kind==='ev'?`<button data-n="${sim.news.length-1-k}"><b>${esc(x.title)}</b></button>`:`<b>${esc(x.title)}</b>`}</div>`).join('')||'<div class="empty">아직 뉴스가 없습니다.</div>';
 }
 
@@ -738,6 +742,7 @@ const pick=e=>{const b=e.target.closest('[data-id]');if(b){G.sel=b.dataset.id;vi
 $('#rows').onclick=pick;$('#hold').onclick=pick;
 $('#news').onclick=e=>{const b=e.target.closest('[data-n]');if(b){queue.push({...sim.news[+b.dataset.n]});showQueue()}};
 $('#qty').oninput=est;
+$('#nToggle').onclick=()=>{G.newsOpen=!G.newsOpen;renderNews();save()};
 /* 비율 버튼: 보기 좋은 수로 반올림하되 예수금은 넘지 않게 (최대는 딱 최대 수량) */
 function niceQty(t,cap){if(cap<1)return 0;if(t>=cap)return cap;if(t<1)return 1;
  const u=t<20?1:10**Math.max(0,Math.floor(Math.log10(t))-1)*(t<100?5:1);
